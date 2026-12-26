@@ -7,9 +7,9 @@ A 40-week tennis and plyometric training planner, built from [Court & Barbell](h
 | Day | Session |
 | --- | --- |
 | Monday | Gym A: vertical jumps, heavy back squat, leg machines |
-| Tuesday | Gym B: medicine-ball throws, upper-body machines and cables |
+| Tuesday | Gym B: medicine-ball throws, upper-body machines and cables, then a 20-minute easy jog |
 | Wednesday | Match (evening) |
-| Thursday | Gym C: lateral and reactive jumps, speed squat, hip machines |
+| Thursday | Gym C: lateral and reactive jumps, short sprints, speed squat, hip machines |
 | Friday | Rest |
 | Saturday | Match (long) |
 | Sunday | Match, then the week's meal prep |
@@ -18,7 +18,14 @@ A 40-week tennis and plyometric training planner, built from [Court & Barbell](h
 - Three cycles: winter base (weeks 1 to 13), league season (weeks 14 to 26) and summer power (weeks 27 to 40), starting Monday, December 28, 2026.
 - Each cycle moves through three blocks: landing and loading, strength and maximal jumps, then reactive jumps, with deload weeks between them.
 - Each cycle ends with a Thursday test day (March 18, June 17 and September 23, 2027): a countermovement jump, a standing broad jump, a medicine-ball rotational throw, a 5-10-5 shuttle and one squat single at RPE 9.
+- Sprints are short on purpose: 3 to 6 sprints of 10 to 15 m with full rest, 30 to 75 m in all on Thursday. The jog is 20 easy minutes once a week.
 - The Evidence tab explains each choice and cites its sources.
+
+## Options for each day
+
+Outside the test and transition weeks, every day offers its planned session and two or three alternatives: a shorter version for a busy day, a stand-in for a match with no opponent or no court, and make-up sessions for work missed earlier in the week. Today shows them above the day's sessions, and the Week view has a menu under each day. Choosing one changes that day only.
+
+One option is marked as recommended. The app reads what was logged in the six days before, compares it with a weekly count for each kind of work, and scores each option by the work it would supply that is still due, weighted in this order: match play, the heavy squat, jump sessions, sprints, a rest day, upper-body machines and throws, machine work in general, the easy jog. A make-up session is recommended only when the work it restores is due, leg work is not recommended the day after leg work, and a near-tie goes to the option usually chosen on that weekday. With nothing logged in the last two weeks, the app takes the plan as done and recommends the planned session.
 
 ## What changed from Court & Barbell
 
@@ -27,6 +34,7 @@ A 40-week tennis and plyometric training planner, built from [Court & Barbell](h
 - A jump-contact count for every week, beside the power targets in the coverage panel.
 - Exercise slots that change with the block (for example box jumps, then countermovement jumps, then drop jumps).
 - Test days as ordinary Thursday sessions, with a Power tests log in Progress in place of the mock meets.
+- Options for each day with a recommended pick, a sprint row in the power targets and a goal for the easy jog.
 - Its own name, icon, colours, storage keys (`court-spring.`) and cache names (`cs-`), so both apps can be installed from the same web address without sharing data.
 
 The meal plan, recovery routines, warm-up player, logging and offline behaviour are the baseline's. The meal plan is carried over with its wording and dates adjusted; its recipes and nutrition numbers were not changed.
@@ -52,6 +60,7 @@ node tools/smoke-test.mjs     # opens the build in a headless browser and checks
 | `tools/spec.mjs` | The plan: weeks, sessions, sets and reps, exercise library, targets |
 | `tools/content.mjs` | Explanations, new references, tennis pathway, roadmap, meal-plan wording |
 | `tools/patch.mjs` | The code changes to the baseline page, each an exact replacement with the number of matches it must have |
+| `tools/options.js`, `tools/options.css` | The day options: the chooser, the recommendation and their styles, added to the page whole |
 | `tools/theme.mjs` | Colours: the baseline's green theme turned to blue at the same lightness |
 | `tools/icon.mjs`, `tools/make-icons.mjs` | The icon and its PNG files (needs Playwright; run only when the icon changes) |
 | `tools/check-data.mjs` | Checks that sessions, prescriptions and citations refer to things that exist |
@@ -62,5 +71,7 @@ The build was made against Court & Barbell at commit `8383460`. If the baseline 
 ## Limits worth knowing
 
 - The jump-contact guide (80 to 140 a week) is set below textbook beginner volumes on purpose, because three matches add many uncounted landings. That margin is a planning choice, not a tested dose.
+- The sprint totals are a small adaptation of sprint-coaching practice for a tennis player who also jumps, squats and plays three matches. They are a planning choice, not a dose taken from a trial.
+- The recommended option comes from weights and rules written for this plan. It is a suggestion, not a validated algorithm, and it only knows what was logged.
 - The power tests are home versions of standard tests. Compare results only with your own earlier results, measured the same way.
 - The plan is general training information, not medical advice. Sharp pain in a knee, shin or Achilles tendon during jumps is a reason to stop and see a clinician.

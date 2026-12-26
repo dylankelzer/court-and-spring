@@ -11,7 +11,7 @@
    Every build has a new VERSION (a hash of the files), so a new build installs a new worker, which takes over at
    once and deletes the caches of older builds. Caches are named cs-* so other apps on the same origin keep
    theirs. */
-const VERSION = "e94cb4258034";
+const VERSION = "04e3631ba6ea";
 const SHELL = "cs-shell-" + VERSION;
 const RUNTIME = "cs-runtime-v1";
 const LIBRARY = "cs-lib-810df7aa3e6b";

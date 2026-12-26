@@ -25,6 +25,14 @@ const jump = (id, name, group, equipment, cue, rx, extra) => Object.assign({
   id, name, cat: "Power (tennis)", type: "lift", muscles: {}, power: { [group]: 1 }, equipment, cue, alts: [],
   defaultRx: Object.assign({ rpe: "-" }, rx), location: "WCS"
 }, extra || {});
+const sprint = (id, name, equipment, cue, rx, alts) => ({
+  id, name, cat: "Power (tennis)", type: "lift", muscles: {}, power: { power_sprint: 1 }, equipment, cue, alts: alts || [],
+  defaultRx: Object.assign({ rpe: "-" }, rx), location: "WCS turf, a court or a track"
+});
+const easy = (id, name, minutes, cue) => ({
+  id, name, cat: "Conditioning", type: "z2", muscles: {}, power: {}, equipment: "Treadmill, track or a flat path; running shoes", cue,
+  alts: ["z2_walk", "z2_bike", "z2_row"], defaultRx: {}, location: "WCS or outdoors", minutes
+});
 const ptest = (id, name, minutes, equipment, cue, location) => ({
   id, name, cat: "Power tests", type: "ptest", muscles: {}, power: {}, equipment, cue, alts: [], defaultRx: {},
   location: location || "WCS", minutes
@@ -74,6 +82,22 @@ const NEW_LIB = [
   jump("sl_hop", "Single-leg hop (stick the landing)", "power_lat", "Floor",
     "Hop forward off one leg and land on the same leg; hold the landing 2 s with the knee over the toes. Short hops first; add distance only when every landing is quiet.",
     { sets: 3, reps: "3/leg", rest: "60-90 s" }, { contacts: 1 }),
+
+  sprint("sprint_accel", "Acceleration sprint (10 m)", "Turf lane, court or any flat 20-m stretch; court or running shoes",
+    "Two build-up runs first, at about 60% and 80% effort. Then, from a staggered stance, push hard for the first three steps and run through the 10-m line (about 11 yd) at full effort. Walk back and rest 60-90 s, so each sprint is as fast as the first. End the set if a hamstring tightens or you slow down.",
+    { sets: 5, reps: "10 m", rest: "60-90 s" }, ["sprint_split", "sprint_turn"]),
+  sprint("sprint_split", "Split-step sprint (15 m)", "Turf lane, court or any flat 25-m stretch; court or running shoes",
+    "Small split-step hop, land on the balls of both feet and sprint 15 m as if chasing a short ball. Turn the first step to the left on one sprint and to the right on the next. One build-up run first; walk back and rest about 90 s between sprints.",
+    { sets: 5, reps: "15 m", rest: "90 s" }, ["sprint_accel", "sprint_turn"]),
+  sprint("sprint_turn", "Out-and-back sprint (5 m + 5 m)", "Two lines or cones 5 m apart; court shoes on a non-slip floor",
+    "Sprint 5 m, plant the outside foot on the line with your hips low, turn and sprint back through the start: the stop and restart of a wide ball. Alternate the planting foot. Each sprint covers 10 m. Walk for 60-90 s between sprints.",
+    { sets: 6, reps: "10 m", rest: "60-90 s" }, ["sprint_accel", "sprint_split"]),
+
+  easy("z2_jog", "Easy jog (zone 2)", 20,
+    "Conversational pace: you can speak in full sentences (RPE 3-4, about 60-70% of your maximum heart rate). Walk for a minute whenever your breathing climbs. Even ground or a treadmill is kinder to shins and knees; if shins, knees or an Achilles complain, swap to the incline walk or the bike for the same minutes."),
+  easy("z2_jog_long", "Easy jog (zone 2), 30 min", 30,
+    "The same conversational pace as the 20-min jog (RPE 3-4): if you could not hold a conversation, slow down or walk for a minute. Build up to 30 min by adding about 5 min a week, and swap to the incline walk or the bike if shins, knees or an Achilles complain."),
+  { id: "wu_sprint", name: "Pre-sprint warm-up", cat: "Warm-up & mobility", type: "warmup", muscles: {}, power: {}, equipment: "Open floor, court or track", cue: "", alts: [], defaultRx: {}, location: "Anywhere", minutes: 7, routine: "sprint" },
 
   ptest("pt_cmj", "Test: countermovement jump (jump and reach)", 6, "Wall, chalk or tape, tape measure",
     "After two practice jumps, take 3 maximal jumps with an arm swing, about 1 min apart. Chalk a fingertip, mark your standing reach on the wall, then your highest touch; the jump is the difference. Record the best in inches under Progress, Power tests."),
@@ -295,6 +319,11 @@ const ACC = {
     ["lateral_bound", "lateral_bound", "lateral_bound", "skater_bound", "split_step_go", null, "lateral_bound", "lateral_bound", "skater_bound", "split_step_go"]),
   lat_b: table(["-", "3x3", "2x3", "3x4", "3x3/leg", "-", "-", "2x3", "2x4", "2x3/leg"],
     [null, "broad_jump", "broad_jump", "broad_jump", "sl_hop", null, null, "broad_jump", "broad_jump", "sl_hop"]),
+  /* Sprints: short accelerations with full rest. The second slot serves the sessions built around sprints. */
+  sprint: table(["4x10 m", "5x10 m", "3x10 m", "5x15 m", "6x10 m", "-", "-", "4x10 m", "4x15 m", "4x10 m"],
+    ["sprint_accel", "sprint_accel", "sprint_accel", "sprint_split", "sprint_turn", null, null, "sprint_accel", "sprint_split", "sprint_turn"]),
+  sprint_b: table(["3x10 m", "4x10 m", "2x10 m", "4x10 m", "4x10 m", "-", "-", "3x10 m", "3x10 m", "3x10 m"],
+    ["sprint_turn", "sprint_turn", "sprint_turn", "sprint_turn", "sprint_accel", null, null, "sprint_turn", "sprint_turn", "sprint_accel"]),
   /* Medicine-ball throws */
   mb_ohthrow: table(["2x5", "3x5", "2x4", "3x5", "3x4", "2x3", "-", "2x5", "2x5", "2x4"]),
   mb_b: table(["2x5", "3x5", "2x4", "3x5", "3x4", "-", "-", "2x5", "2x5", "2x4"],
@@ -435,14 +464,16 @@ const monLift = (note) => ({ id: "mon_lift", type: "lift", title: "Gym A: jumps 
 const tueLift = (note) => ({ id: "tue_lift", type: "lift", title: "Gym B: throws + upper-body machines", location: GYM, time: "4:30-5:55 pm", durationMin: 85,
   note: note || "No leg work today: the legs rest between Monday's squat and Wednesday's match. Throw every ball as hard as you can and rest about a minute between sets. Superset the lateral raise with the reverse pec deck, external rotation with the wrist extension, and pushdowns with curls.",
   items: ["wu_upper", acc("mb_ohthrow"), acc("mb_slam", "mb_b"), acc("mb_scoop"), acc("machine_chest_press"), acc("pulldown"), acc("cable_row"), acc("machine_shoulder_press"), acc("lateral_cable"), acc("rear_delt_fly"), acc("er_9090"), acc("cable_wrist_ext"), acc("pushdown"), acc("cable_curl"), acc("woodchop")] });
-const thuLift = (note) => ({ id: "thu_lift", type: "lift", title: "Gym C: lateral jumps + speed squat + hips", location: GYM, time: "4:30-5:50 pm", durationMin: 80,
-  note: note || "The tennis-movement day: side-to-side and reactive jumps, then a light, fast squat. Nothing here should leave you sore, because Saturday's match is two days away. Superset the hip thrust with the lying leg curl, back extension with seated calf raise, pec deck with the machine row, and face pulls with cable crunches.",
-  items: ["wu_lower", acc("line_hop"), acc("lateral_bound", "lat_a"), acc("broad_jump", "lat_b"), acc("mb_side_toss"), acc("speed_squat", "squat_thu"), acc("hip_thrust_machine"), acc("lying_leg_curl"), acc("back_ext"), acc("calf_seated"), acc("pec_deck"), acc("machine_row"), acc("face_pull"), acc("cable_crunch")] });
+const thuLift = (note) => ({ id: "thu_lift", type: "lift", title: "Gym C: lateral jumps + sprints + speed squat + hips", location: GYM, time: "4:30-6:00 pm", durationMin: 90,
+  note: note || "The tennis-movement day: side-to-side and reactive jumps, short sprints on the turf, then a light, fast squat. Sprint while you are fresh, with a full minute or more between sprints. Nothing here should leave you sore, because Saturday's match is two days away. Superset the hip thrust with the lying leg curl, back extension with seated calf raise, pec deck with the machine row, and face pulls with cable crunches.",
+  items: ["wu_lower", acc("line_hop"), acc("lateral_bound", "lat_a"), acc("broad_jump", "lat_b"), acc("sprint_accel", "sprint"), acc("mb_side_toss"), acc("speed_squat", "squat_thu"), acc("hip_thrust_machine"), acc("lying_leg_curl"), acc("back_ext"), acc("calf_seated"), acc("pec_deck"), acc("machine_row"), acc("face_pull"), acc("cable_crunch")] });
+const jog = (id, time, exId, note, title) => ({ id, type: "z2", title: title || "Easy jog", location: GYM + " treadmill or outdoors", time, durationMin: exId === "z2_jog_long" ? 30 : 20, note, items: [exId || "z2_jog"] });
+const TUE_JOG_NOTE = "Twenty easy minutes after the upper-body session, on the one gym day with no jumps and no squats. Keep it conversational: its job is general aerobic fitness, which helps you recover between hard efforts, and it should not leave your legs tired for tomorrow's match.";
 
 function defaultDays() {
   return {
     mon: [monLift(), night.mon],
-    tue: [tueLift(), night.tue],
+    tue: [tueLift(), jog("tue_jog", "6:00-6:20 pm", "z2_jog", TUE_JOG_NOTE), night.tue],
     wed: [match("wed", "Tennis: midweek match", "6:00-7:30 pm", 90, WED_NOTE), night.wed],
     thu: [thuLift(), night.thu],
     fri: [rest, night.fri],
@@ -450,10 +481,148 @@ function defaultDays() {
     sun: [match("sun", "Tennis: third match", "8:30-10:00 am", 90, SUN_NOTE), prep, night.sun]
   };
 }
+/* ------------------------------------------------------------------ options for each day */
+/* Each weekday offers its planned session (first) and two or three alternatives. An option replaces the day's
+   main session; night recovery and meal prep stay. The app marks one as recommended from what was logged in the
+   six days before (see tools/options.js). */
+const lite = (id, title, time, minutes, note, items) => ({ id, type: "lift", title, location: GYM, time, durationMin: minutes, note, items });
+const OUT = "Any court, turf lane or track";
+const tennis = (id, title, time, minutes, note, items, location) => ({ id, type: "tennis", title, location: location || CLUB + " (indoor)", time, durationMin: minutes, note, items: ["arm_care"].concat(items) });
+function optionDefs() {
+  const std = defaultDays();
+  return {
+    mon: [
+      { id: "mon_std", label: "Gym A: jumps + heavy squat + legs", blurb: "The plan as written.", sessions: [std.mon[0]] },
+      { id: "mon_express", label: "Gym A express", blurb: "Short on time: two jump exercises, the heavy squat and three machines.", light: true,
+        sessions: [lite("mon_lift_x", "Gym A express: jumps + heavy squat", "4:30-5:25 pm", 55,
+          "The short version of Gym A: the jumps and the squat are the session; the three machines are a bonus. Rest fully between jump sets and squat sets even though time is short.",
+          ["wu_lower", acc("pogo"), acc("box_jump", "jump_b"), acc("squat", "squat_mon"), acc("seated_leg_curl"), acc("calf_stand"), acc("pallof")])] },
+      { id: "mon_speed", label: "Gym A with sprints", blurb: "For a week when the sprints were missed: two jump exercises, sprints, the heavy squat and three machines.", due: ["sprint"],
+        sessions: [lite("mon_lift_s", "Gym A: jumps + sprints + heavy squat", "4:30-5:55 pm", 85,
+          "Sprints take the place of the landing drill and three machines today. Jump, then sprint on the turf while you are fresh, with a full minute or more between sprints; then the squat as usual.",
+          ["wu_lower", acc("pogo"), acc("box_jump", "jump_b"), acc("sprint_accel", "sprint"), acc("squat", "squat_mon"), acc("leg_press_sl"), acc("seated_leg_curl"), acc("calf_stand")])] }
+    ],
+    tue: [
+      { id: "tue_std", label: "Gym B + easy jog", blurb: "The plan as written: throws, upper-body machines, then 20 easy minutes.", sessions: [std.tue[0], std.tue[1]] },
+      { id: "tue_gym", label: "Gym B only", blurb: "No jog today. The Friday option can carry it.", sessions: [std.tue[0]] },
+      { id: "tue_express", label: "Gym B express + 30-min jog", blurb: "A shorter upper-body session and a longer easy jog.", light: true,
+        sessions: [lite("tue_lift_x", "Gym B express: throws + upper-body machines", "4:30-5:20 pm", 50,
+          "The short version of Gym B: two throws, the three big machines and the shoulder work.",
+          ["wu_upper", acc("mb_ohthrow"), acc("mb_scoop"), acc("machine_chest_press"), acc("pulldown"), acc("cable_row"), acc("lateral_cable"), acc("er_9090")]),
+          jog("tue_jog_l", "5:25-5:55 pm", "z2_jog_long", "Thirty easy minutes at a pace you could talk at. Walk for a minute whenever your breathing climbs.", "Easy jog, 30 min")] }
+    ],
+    wed: [
+      { id: "wed_std", label: "Match", blurb: "The plan as written.", sessions: [std.wed[0]] },
+      { id: "wed_practice", label: "No opponent: serve basket + clinic", blurb: "Serve practice, then the club's Rhythm & Drills clinic (6:30-7:30 pm).",
+        sessions: [tennis("wed_practice", "Tennis: serve basket + clinic", "6:00-7:30 pm", 90,
+          "A stand-in for a week with no opponent: 30 min with a basket of serves to targets, then the clinic. Count first serves in and out as you would in a match.", ["t_lesson"])] },
+      { id: "wed_speed", label: "No court: sprints + easy jog", blurb: "A 35-min speed session and 20 easy minutes, anywhere flat.",
+        sessions: [Object.assign(lite("wed_speed", "Speed session: sprints + footwork", "6:00-6:35 pm", 35,
+          "For an evening with no court. Warm up fully, then sprint with a full minute or more between efforts: stop while every sprint is still fast.",
+          ["wu_sprint", acc("line_hop"), acc("sprint_accel", "sprint"), acc("sprint_turn", "sprint_b")]), { location: OUT }),
+          jog("wed_jog", "6:40-7:00 pm", "z2_jog", "Twenty easy minutes to finish, at a pace you could talk at.")] }
+    ],
+    thu: [
+      { id: "thu_std", label: "Gym C: lateral jumps + sprints + speed squat + hips", blurb: "The plan as written.", sessions: [std.thu[0]] },
+      { id: "thu_express", label: "Gym C express", blurb: "Short on time: two jump exercises, the sprints, the speed squat and three machines.", light: true,
+        sessions: [lite("thu_lift_x", "Gym C express: lateral jumps + sprints + speed squat", "4:30-5:30 pm", 60,
+          "The short version of Gym C. Keep the rests between jumps and sprints: they are what make the session work.",
+          ["wu_lower", acc("line_hop"), acc("lateral_bound", "lat_a"), acc("sprint_accel", "sprint"), acc("speed_squat", "squat_thu"), acc("hip_thrust_machine"), acc("lying_leg_curl"), acc("face_pull")])] },
+      { id: "thu_court", label: "Court speed day (no gym)", blurb: "Lateral jumps and two sprint drills on a court, turf lane or track.",
+        sessions: [Object.assign(lite("thu_court", "Court speed: lateral jumps + sprints", "4:30-5:15 pm", 45,
+          "For a day you cannot get to the gym. Warm up fully. Jumps first, then the sprints, each with a full minute or more of rest.",
+          ["wu_sprint", acc("line_hop"), acc("lateral_bound", "lat_a"), acc("sprint_accel", "sprint"), acc("sprint_turn", "sprint_b")]), { location: OUT })] },
+      { id: "thu_gym_a", label: "Make-up: Gym A (heavy squat)", blurb: "For a week when Monday was missed: the heavy squat is worth more than this week's sprints.", due: ["squat"],
+        sessions: [lite("thu_gym_a", "Gym A (moved from Monday): jumps + heavy squat + legs", "4:30-5:55 pm", 85,
+          "Monday's session, moved. Saturday's match is two days away, which is as close as a heavy squat should sit to a match, so stop each machine set with a rep or two in hand.",
+          std.mon[0].items)] }
+    ],
+    fri: [
+      { id: "fri_std", label: "Rest day", blurb: "The plan as written.", light: true, sessions: [std.fri[0]] },
+      { id: "fri_jog", label: "Easy jog", blurb: "Twenty easy minutes, for a week when Tuesday's jog was skipped or you want a second one.",
+        sessions: [jog("fri_jog", "5:00-5:20 pm", "z2_jog", "Keep it easy: tomorrow is the long match. If your legs feel heavy from Thursday, walk instead.")] },
+      { id: "fri_gym_c", label: "Make-up: short Gym C", blurb: "For a week when Thursday was missed: lateral jumps, sprints and the speed squat, no machines.", due: ["sprint", "jumps"],
+        sessions: [lite("fri_gym_c", "Short Gym C (moved from Thursday): jumps + sprints + speed squat", "4:30-5:15 pm", 45,
+          "Thursday's key work, moved to the day before a match, so keep it short and fast. If your legs feel heavy, do two sets of each exercise and go home.",
+          ["wu_lower", acc("line_hop"), acc("lateral_bound", "lat_a"), acc("sprint_accel", "sprint"), acc("speed_squat", "squat_thu")])] },
+      { id: "fri_gym_b", label: "Make-up: Gym B", blurb: "For a week when Tuesday was missed: throws and upper-body machines.", due: ["upper"],
+        sessions: [lite("fri_gym_b", "Gym B (moved from Tuesday): throws + upper-body machines", "4:30-5:40 pm", 70,
+          "Tuesday's session, moved. You serve tomorrow, so keep two reps in hand on the pressing and pulling machines.",
+          ["wu_upper", acc("mb_ohthrow"), acc("mb_slam", "mb_b"), acc("mb_scoop"), acc("machine_chest_press"), acc("pulldown"), acc("cable_row"), acc("machine_shoulder_press"), acc("lateral_cable"), acc("er_9090"), acc("cable_wrist_ext")])] }
+    ],
+    sat: [
+      { id: "sat_std", label: "Long match", blurb: "The plan as written.", sessions: [std.sat[0]] },
+      { id: "sat_practice", label: "No opponent: ball machine + serves and returns", blurb: "An hour on the ball machine, then serves and returns.",
+        sessions: [tennis("sat_practice", "Tennis: ball machine + serves and returns", "9:00-11:00 am", 120,
+          "A stand-in for a Saturday with no match: groove one pattern at a time on the machine, then serve and return to targets.", ["t_ball_machine", "t_serve_return"], CLUB)] },
+      { id: "sat_jog", label: "No tennis: easy jog, 30 min", blurb: "For a Saturday away from the courts.",
+        sessions: [jog("sat_jog", "9:00-9:30 am", "z2_jog_long", "Thirty easy minutes at a pace you could talk at. There is a match tomorrow, so finish feeling fresh.", "Easy jog, 30 min")] }
+    ],
+    sun: [
+      { id: "sun_std", label: "Third match", blurb: "The plan as written.", sessions: [std.sun[0]] },
+      { id: "sun_light", label: "Light hit (60 min)", blurb: "Returns, patterns and easy serving after a hard Saturday.", light: true,
+        sessions: [tennis("sun_light", "Tennis: light hit", "8:30-9:30 am", 60,
+          "An easy hour in place of the third match: rhythm, returns and second serves, nothing at full effort.", ["t_serve_return"])] },
+      { id: "sun_rest", label: "Rest (no tennis)", blurb: "A second rest day.", light: true,
+        sessions: [{ id: "sun_rest", type: "rest", title: "Rest", location: "Anywhere", time: "Morning off", note: "A second rest day this week. The meal prep and the evening check-in keep their times.", items: [{ exId: "walk", note: "optional 20-30 min" }] }] }
+    ]
+  };
+}
+/* Options as the app reads them: sessions with item ids. An item that fills the same slot as one in the planned
+   session keeps that item's id, so a set logged before a switch stays with its exercise. */
+function buildDayOptions(layout) {
+  const defs = optionDefs();
+  const out = {};
+  Object.keys(defs).forEach((d) => {
+    const base = {};
+    const stdIds = new Set(defs[d][0].sessions.map((x) => x.id));
+    layout[d].forEach((x) => { if (stdIds.has(x.id)) x.items.forEach((it) => { base[it.rxKey || it.exId] = it.uid; }); });
+    out[d] = defs[d].map((o, i) => {
+      const used = new Set();
+      const sessions = i === 0 ? clone(layout[d].filter((x) => stdIds.has(x.id))) : o.sessions.map((x) => {
+        const same = layout[d].find((y) => y.id === x.id);
+        if (same) return clone(same);
+        const items = x.items.map((it) => {
+          const y = typeof it === "string" ? { exId: it } : Object.assign({}, it);
+          const key = y.rxKey || y.exId;
+          let uid = base[key] || (d + "-x-" + key);
+          for (let k = 2; used.has(uid); k++) uid = d + "-x-" + key + "-" + k;
+          used.add(uid);
+          const z = { exId: y.exId };
+          if (y.rxKey) z.rxKey = y.rxKey;
+          if (y.note) z.note = y.note;
+          z.uid = uid;
+          return z;
+        });
+        const z = { id: x.id, type: x.type, title: x.title, location: x.location, time: x.time, items };
+        if (x.note) z.note = x.note;
+        if (x.durationMin != null) z.durationMin = x.durationMin;
+        return z;
+      });
+      const z = { id: o.id, label: o.label, blurb: o.blurb, sessions };
+      if (o.light) z.light = true;
+      if (o.due) z.due = o.due.slice();
+      return z;
+    });
+  });
+  return out;
+}
+/* What matters most, in order: the weights and weekly counts behind the recommended option. */
+const PRIORITIES = [
+  { id: "match", label: "match play", weight: 10, perWeek: 3 },
+  { id: "squat", label: "the heavy squat", weight: 8, perWeek: 1 },
+  { id: "jumps", label: "a jump session", weight: 7, perWeek: 2 },
+  { id: "sprint", label: "sprints", weight: 6, perWeek: 1 },
+  { id: "rest", label: "a rest day", weight: 6, perWeek: 1 },
+  { id: "upper", label: "upper-body machines and throws", weight: 5, perWeek: 1 },
+  { id: "gym", label: "machine strength work", weight: 4, perWeek: 3 },
+  { id: "jog", label: "an easy jog", weight: 3, perWeek: 1 }
+];
+
 function testDays(n) {
   const d = defaultDays();
   d.mon[0] = monLift("Taper week: a light squat single and about half the usual jumps, then a few easy machine sets. Test day is Thursday.");
-  d.tue[0] = tueLift("Taper week: a few fast throws and light machine work. Leave the gym feeling better than you arrived.");
+  d.tue = [tueLift("Taper week: a few fast throws and light machine work. Leave the gym feeling better than you arrived."), night.tue];
   d.thu = [{ id: "thu_test", type: "test", title: "Test day: jumps, throw, shuttle and a squat single", location: GYM, time: "4:30-5:45 pm", durationMin: 75,
     note: "Order: jump tests, the throw, the shuttle, then the squat. Rest fully between efforts; this is a measurement, not a workout. Log the power tests under Progress, Power tests. Squat: work up in 5-6 jumps to one single at RPE 9 (one more rep was there, no more) and stop; do not grind a true max. The load shown is what your current max predicts for RPE 9: go heavier if the last warm-up moves fast, lighter if it does not. Log the single here and tap Use as new e1RM. Serve speed is optional: measure it in the warm-up of your next match.",
     items: ["wu_lower", "pt_cmj", "pt_broad", "pt_mbrot", "pt_5105", acc("squat", "squat_test")] },
@@ -483,7 +652,8 @@ function transitionDays(last) {
 /* ------------------------------------------------------------------ warm-ups */
 function buildWarmups(base) {
   const w = clone(base);
-  delete w.sprint;
+  w.sprint.when = "Before a sprint session away from the gym warm-up (the court-speed options)";
+  w.sprint.steps.forEach((s) => { if (s.id === "bike") { s.name = "Easy jog or bike"; s.cue = "Easy pace (RPE 3-4) until you feel warm."; } });
   w.lower.when = "Before Gym A (Mon), Gym C (Thu) and test day";
   w.lower.steps.forEach((s) => { if (s.id === "ramp") s.cue = "Work up to today's first squat weight in 3-5 jumps, cutting reps as the weight rises. The squat's cue lists the jumps."; });
   /* A few low hops prime the jumps that open the session. */
@@ -506,7 +676,7 @@ export function buildSpec(base) {
   S.countingRules = {
     fractional: "Each working set counts 1.0 for primary muscles and 0.5 for secondary muscles.",
     effort: "Sets planned at RPE 6 or below (speed squats, technique, deload) count half.",
-    power: "Jumps and med-ball throws count toward the power targets and the jump-contact total, not muscle sets.",
+    power: "Jumps, sprints and med-ball throws count toward the power targets, not muscle sets; jumps also add to the jump-contact total. Each sprint is logged as one set.",
     contacts: "Jump contacts are landings: sets x reps, doubled for reps written per side or per leg. Tennis itself adds many more that are not counted.",
     notCounted: "Warm-ups, tennis, conditioning and recovery items do not add muscle sets."
   };
@@ -520,10 +690,11 @@ export function buildSpec(base) {
   S.powerTargets = [
     { id: "power_lower", label: "Vertical jumps and landings", min: 6, max: 12 },
     { id: "power_lat", label: "Lateral and reactive jumps", min: 6, max: 12 },
+    { id: "power_sprint", label: "Sprints (sets of one sprint)", min: 3, max: 10 },
     { id: "power_rot", label: "Rotational med-ball throws", min: 4, max: 8 },
     { id: "power_upper", label: "Overhead and chest throws", min: 4, max: 8 }
   ];
-  S.conditioningTargets = { tennisMin: 300, hiitSessions: [0, 1], z2Min: [0, 60], restDaysMin: 1, recoveryMinPerWeek: [120, 330], jumpContacts: [80, 140] };
+  S.conditioningTargets = { tennisMin: 300, hiitSessions: [0, 1], z2Min: [20, 60], restDaysMin: 1, recoveryMinPerWeek: [120, 330], jumpContacts: [80, 140] };
   S.warmupRoutines = buildWarmups(base.warmupRoutines);
   S.library = buildLibrary(base.library);
   /* The warm-up items' cues list their steps. */
@@ -575,6 +746,8 @@ export function buildSpec(base) {
     if (x.id === "lower_consecutive") { x.rule = "Lower-body gym sessions on consecutive days."; x.message = "Back-to-back lower-body days. Leave 48-72 h between jump sessions if you can."; }
     return x;
   });
+  S.dayOptions = buildDayOptions(S.layouts.default);
+  S.priorities = clone(PRIORITIES);
   delete S.testDay;
   S.testDays = [];
   S.powerTestWeeks = weeks.filter((w) => w.block === "T").map((w) => ({ week: w.n, cycle: w.cycle, date: w.start.slice(0, 8) + String(Number(w.start.slice(8)) + 3).padStart(2, "0") }));

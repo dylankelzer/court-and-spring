@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Opens the built app in a headless browser (Playwright's Chromium) and checks what this app adds to the
    baseline: the plan's numbers in every week, the block-by-block jumps, the test day, the power-test log, the
-   squat-only loads, and that nothing of Court & Barbell's storage or caches is shared.
+   squat-only loads, the jog, the sprints and the day options with their recommended pick, and that nothing of
+   Court & Barbell's storage or caches is shared.
 
      node tools/smoke-test.mjs [--out <folder with index.html>] [--verbose]
 
@@ -251,6 +252,221 @@ console.log("Separate from Court & Barbell");
   for (const f of ["manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon.ico", "icon.svg", "sw.js", "library.json"]) ok(fs.existsSync(path.join(ROOT, f)), f + " is in the build");
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8"));
   ok(man.name === "Court & Spring" && man.short_name === "Court Spring", "the manifest names the app");
+}
+
+/* ------------------------------------------------------------------ 9. jog, sprints and the day options */
+console.log("Jog, sprints and day options");
+/* Logs for a run of days, as if each planned session had been marked done; skip lists dates left empty. */
+const FILL = `(from, to, skip, extra) => {
+  const C = window.__CB; const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  for (let t = Date.parse(from + "T12:00:00Z"); t <= Date.parse(to + "T12:00:00Z"); t += 86400000) {
+    const dt = iso(t); if ((skip || []).includes(dt)) continue;
+    const wd = new Date(t).getUTCDay();
+    const doc = wd === 1 || wd === 4 ? { lift: { done: true } } : wd === 2 ? { lift: { done: true }, cardio: { done: true } } : wd === 5 ? null : { tennis: { done: true } };
+    const more = (extra || {})[dt];
+    if (doc || more) { C.DL.docs[dt] = Object.assign({ date: dt }, doc || {}, more || {}); C.DL.ver[dt] = (C.DL.ver[dt] || 0) + 1; }
+  }
+}`;
+const rec = (page, date) => page.evaluate((dt) => { const R = window.__CB.recommendDay(dt); return R ? { cur: R.cur.id, best: R.best.opt.id, why: R.why, logging: R.logging, rows: R.rows.map((x) => ({ id: x.opt.id, score: x.score, blocked: x.blocked, min: x.minutes })) } : null; }, date);
+{
+  const { ctx, page, errors } = await open("2027-02-04");
+  const plan = await page.evaluate(() => {
+    const CB = window.__CB; const S = CB.SPEC;
+    const num = (t) => { const m = /(\d+(?:\.\d+)?)/.exec(String(t)); return m ? Number(m[1]) : 0; };
+    return S.weeks.map((w) => {
+      const c = CB.countWeek(w.n); let metres = 0; let sprintDays = [];
+      Object.keys(c.days).forEach((d) => c.days[d].sessions.forEach((x) => x.rs.forEach((r) => {
+        if (r.notThisWeek || !r.ex.power || !r.ex.power.power_sprint) return;
+        r.lines.forEach((ln) => { metres += (ln.sets || 0) * num(ln.reps); }); if (!sprintDays.includes(d)) sprintDays.push(d);
+      })));
+      return { n: w.n, block: w.block, relaxed: !!w.relaxedTargets, z2: c.minutes.z2, sprintSets: c.power.power_sprint, metres: metres, sprintDays: sprintDays.join(","), rest: c.restDays, gym: c.minutes.lift_sessions };
+    });
+  });
+  const build = plan.filter((w) => /^(B[123]|D)$/.test(w.block));
+  const light = plan.filter((w) => /^(T|TR)$/.test(w.block));
+  ok(build.every((w) => w.z2 === 20), "every block and deload week plans one 20-minute easy jog", build.filter((w) => w.z2 !== 20).map((w) => "W" + w.n + ":" + w.z2).join(" "));
+  ok(build.every((w) => w.sprintDays === "thu" && w.sprintSets >= 3 && w.sprintSets <= 10), "those weeks sprint on Thursday only, 3 to 10 sprints", build.map((w) => "W" + w.n + ":" + w.sprintDays + ":" + w.sprintSets).join(" "));
+  ok(build.every((w) => w.metres >= 30 && w.metres <= 75), "Thursday's sprints total 30 to 75 m", build.map((w) => "W" + w.n + ":" + w.metres).join(" "));
+  ok(light.length === 6 && light.every((w) => w.z2 === 0 && w.sprintSets === 0), "the taper and transition weeks have no jog and no sprints", light.map((w) => "W" + w.n + ":" + w.z2 + "/" + w.sprintSets).join(" "));
+  ok(plan.every((w) => w.rest >= 1), "the jog does not use up the rest day", plan.filter((w) => w.rest < 1).map((w) => "W" + w.n).join(" "));
+
+  /* The options as data. */
+  const data = await page.evaluate(() => {
+    const CB = window.__CB; const S = CB.SPEC; const out = { days: Object.keys(S.dayOptions).join(","), counts: [], bad: [] };
+    Object.keys(S.dayOptions).forEach((d) => {
+      const opts = S.dayOptions[d]; out.counts.push(opts.length);
+      const stdIds = opts[0].sessions.map((s) => s.id).join("|");
+      const layIds = S.layouts.default[d].filter((s) => opts[0].sessions.some((x) => x.id === s.id)).map((s) => s.id).join("|");
+      if (stdIds !== layIds) out.bad.push(d + ": the first option is not the planned session");
+      const keys = new Set();
+      opts.forEach((o) => {
+        const k = o.sessions.map((s) => s.id).sort().join("|"); if (keys.has(k)) out.bad.push(o.id + ": same sessions as another option"); keys.add(k);
+        const uids = []; o.sessions.forEach((s) => s.items.forEach((it) => { uids.push(it.uid); if (!S.library.some((e) => e.id === it.exId)) out.bad.push(o.id + ": unknown exercise " + it.exId); }));
+        if (new Set(uids).size !== uids.length) out.bad.push(o.id + ": repeated item id");
+        if (!o.label || !o.blurb) out.bad.push(o.id + ": no label or blurb");
+      });
+    });
+    out.prios = S.priorities.map((p) => p.id + ":" + p.weight).join(" ");
+    return out;
+  });
+  ok(data.days === "mon,tue,wed,thu,fri,sat,sun" && data.counts.every((n) => n >= 3 && n <= 4), "each day of the week has three or four options", data.days + " " + data.counts.join(","));
+  ok(data.bad.length === 0, "the options are well formed and the first is the planned session", data.bad.join("; "));
+  ok(data.prios === "match:10 squat:8 jumps:7 sprint:6 rest:6 upper:5 gym:4 jog:3", "the priority order is the one the explanation gives", data.prios);
+
+  /* Every option can be put on its day and taken off again. */
+  const tried = await page.evaluate(() => {
+    const CB = window.__CB; const S = CB.SPEC; const w = 6; const start = S.weeks[w - 1].start; const out = [];
+    const iso = (i) => new Date(Date.parse(start + "T12:00:00Z") + i * 86400000).toISOString().slice(0, 10);
+    Object.keys(S.dayOptions).forEach((d, i) => {
+      const date = iso(i);
+      S.dayOptions[d].slice(1).forEach((o) => {
+        const on = CB.chooseDayOption(date, o.id);
+        const now = CB.dayOptionNow(w, d);
+        const lay = CB.state.weekLayouts[String(w)];
+        const clean = CB.stable(CB.cleanLayout(lay)) === CB.stable(lay);
+        const c = CB.countWeek(w);
+        const warns = CB.evalChecks(w, c).filter((x) => x.level !== "info").map((x) => x.id);
+        const back = CB.chooseDayOption(date, S.dayOptions[d][0].id);
+        const std = CB.dayOptionNow(w, d);
+        out.push({ id: o.id, on: on, now: now && now.id, clean: clean, warns: warns.join(","), back: back, std: std && std.id, restored: CB.stable(lay[d].map((s) => s.id)) === CB.stable(S.layouts.default[d].map((s) => s.id)) });
+      });
+    });
+    CB.resetWeek(w);
+    return { rows: out, own: CB.hasOwnLayout(w) };
+  });
+  const badTry = tried.rows.filter((r) => !(r.on && r.now === r.id && r.clean && r.back && /_std$/.test(r.std || "") && r.restored));
+  ok(tried.rows.length === 16 && badTry.length === 0, "all 16 alternatives can be chosen and switched back, leaving the day as planned", JSON.stringify(badTry));
+  const risky = tried.rows.filter((r) => /heavy_lower_before_match|lower_consecutive|hiit_/.test(r.warns));
+  ok(risky.length === 0, "no alternative puts a heavy squat next to a match or leg days back to back in a planned week", risky.map((r) => r.id + ":" + r.warns).join(" "));
+  ok(tried.own === false, "resetting the week removes the choices");
+
+  /* Nothing logged: the plan is taken as done and every day recommends its planned session. */
+  const quiet = [];
+  for (const dt of ["2027-02-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-06", "2027-02-07"]) quiet.push(await rec(page, dt));
+  ok(quiet.every((r) => r && r.best === r.cur && /_std$/.test(r.best) && r.logging === false && /takes the plan as done/.test(r.why)), "with nothing logged, every day recommends the planned session and says why", JSON.stringify(quiet.map((r) => r && r.best)));
+  ok((await rec(page, "2027-03-16")) === null && (await rec(page, "2027-03-23")) === null, "the test and transition weeks offer no options");
+  ok(errors.length === 0, "no errors in the option checks", errors.join(" | "));
+  await ctx.close();
+}
+/* Recommendations from what was logged. */
+for (const [label, device, date, fill, want, text, pre] of [
+  ["a missed Thursday", "2027-02-05", "2027-02-05", ["2027-01-25", "2027-02-04", ["2027-02-04"]], "fri_gym_c", /a jump session and sprints/],
+  ["a missed Tuesday", "2027-02-05", "2027-02-05", ["2027-01-25", "2027-02-04", ["2027-02-02"]], "fri_gym_b", /upper-body machines and throws/],
+  ["a missed Monday", "2027-02-04", "2027-02-04", ["2027-01-25", "2027-02-03", ["2027-02-01"]], "thu_gym_a", /the heavy squat/],
+  ["a week fully logged (Friday)", "2027-02-05", "2027-02-05", ["2027-01-25", "2027-02-04", []], "fri_std", /a rest day/],
+  ["a week fully logged (Thursday)", "2027-02-04", "2027-02-04", ["2027-01-25", "2027-02-03", []], "thu_std", /a jump session, sprints and machine strength work/],
+  ["no sprints for ten days", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", ["2027-02-04"]], "mon_speed", /sprints/],
+  ["two low check-in ratings", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", [], { "2027-02-07": { checkin: { sleep: 2, soreness: 2, stress: 4, energy: 3, t: 1 } } }], "mon_express", /check-in/]
+]) {
+  const { ctx, page, errors } = await open(device);
+  await page.evaluate(([f, a]) => (0, eval)("(" + f + ")").apply(null, a), [FILL, fill]);
+  const r = await rec(page, date);
+  ok(!!r && r.best === want && text.test(r.why) && r.logging === true && errors.length === 0, "after " + label + " the recommended option is " + want, JSON.stringify(r) + errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* A make-up heavy squat on Thursday rules out leg work on Friday. */
+  const { ctx, page, errors } = await open("2027-02-05");
+  await page.evaluate(([f, a]) => (0, eval)("(" + f + ")").apply(null, a), [FILL, ["2027-01-25", "2027-02-04", ["2027-02-01"]]]);
+  await page.evaluate(() => window.__CB.chooseDayOption("2027-02-04", "thu_gym_a"));
+  const r = await rec(page, "2027-02-05");
+  const c = r && r.rows.find((x) => x.id === "fri_gym_c");
+  ok(!!r && r.best === "fri_std" && !!c && /leg work the day after leg work/.test(c.blocked), "leg work is not recommended the day after a make-up Gym A", JSON.stringify(r));
+
+  /* The pick follows a steady pattern: Gym B without the jog on Tuesdays, the jog on Fridays. */
+  await page.evaluate(() => { window.__CB.undo(); });
+  await page.clock.setFixedTime(new Date("2027-02-23T17:00:00"));
+  const habit = await page.evaluate(([f]) => {
+    const C = window.__CB;
+    (0, eval)("(" + f + ")")("2027-02-01", "2027-02-22", [], { "2027-02-05": { cardio: { done: true } }, "2027-02-12": { cardio: { done: true } }, "2027-02-19": { cardio: { done: true } }, "2027-02-02": { lift: { done: true }, cardio: null }, "2027-02-09": { lift: { done: true }, cardio: null }, "2027-02-16": { lift: { done: true }, cardio: null } });
+    ["2027-02-02", "2027-02-09", "2027-02-16"].forEach((dt) => { delete C.DL.docs[dt].cardio; C.chooseDayOption(dt, "tue_gym"); });
+    ["2027-02-05", "2027-02-12", "2027-02-19"].forEach((dt) => C.chooseDayOption(dt, "fri_jog"));
+    const tue = C.recommendDay("2027-02-23");
+    C.chooseDayOption("2027-02-23", "tue_gym");
+    const fri = C.recommendDay("2027-02-26");
+    return { tue: tue.best.opt.id, tueWhy: tue.why, fri: fri.best.opt.id, friWhy: fri.why };
+  }, [FILL]);
+  ok(habit.tue === "tue_gym" && /usually choose on Tuesdays/.test(habit.tueWhy), "three weeks of Gym B without the jog make it the Tuesday pick", JSON.stringify(habit));
+  ok(habit.fri === "fri_jog", "and the Friday jog becomes the Friday pick", JSON.stringify(habit));
+  ok(errors.length === 0, "no errors in the pattern checks", errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* In the app: Today's chooser, the logged sprint, Undo, the Week menu and a backup. */
+  const { ctx, page, errors } = await open("2027-02-04");
+  await tab(page, "today");
+  const before = await page.evaluate(() => { const b = document.querySelector("#t-opts"); return b ? { open: b.open, cur: document.querySelector("#t-opts-cur").textContent, tag: document.querySelector("#t-opts-tag").textContent, n: document.querySelectorAll("#t-opts .to-opt").length } : null; });
+  ok(!!before && before.open === false && /^Gym C/.test(before.cur) && before.tag === "Recommended" && before.n === 4, "Today shows Thursday's four options, folded on the recommended one", JSON.stringify(before));
+  let ids = await exIds(page);
+  ok(ids.includes("sprint_split") && ids.indexOf("sprint_split") > ids.indexOf("skater_bound") && ids.indexOf("sprint_split") < ids.indexOf("speed_squat"), "Thursday's Gym C has the block's sprint after the jumps and before the speed squat", ids.join(" "));
+  await page.click("#t-opts-sum");
+  await page.click("#opt-thu_court");
+  await page.waitForTimeout(500);
+  ids = await exIds(page);
+  const after = await page.evaluate(() => ({ title: document.querySelector("#panel-today .t-sess h3").textContent, pressed: document.querySelector("#opt-thu_court").getAttribute("aria-pressed"), tag: document.querySelector("#t-opts-tag").textContent, open: document.querySelector("#t-opts").open, toast: document.querySelector("#toast").textContent, own: window.__CB.hasOwnLayout(6), unit: (document.querySelector('#panel-today [data-ex="sprint_split"]') || document.body).textContent.match(/15\s*m\b|Meters|meters/) ? 1 : 0 }));
+  ok(/^Court speed/.test(after.title) && after.pressed === "true" && /Another option/.test(after.tag) && after.open === true && /is now: Court speed day/.test(after.toast) && after.own === true, "choosing the court speed day replaces the session and says so", JSON.stringify(after));
+  ok(ids.includes("sprint_split") && ids.includes("sprint_turn") && !ids.includes("speed_squat") && after.unit === 1, "the court speed day lists two sprint drills in metres and no squat", ids.join(" "));
+  /* Log the first sprint. */
+  const done = page.locator('#panel-today [data-ex="sprint_split"] .done-btn').first();
+  await done.click();
+  await page.waitForTimeout(300);
+  const logged = await page.evaluate(() => { const C = window.__CB; const dt = C.todayDate(); const x = C.countWeek(6).days.thu.sessions[0]; const r = x.rs.find((y) => y.exId === "sprint_split"); return { st: C.itemLogState(dt, r, "lift"), rows: (C.rowsFor(dt, C.dayEntries(dt).byUid[r.uid]) || []).filter((y) => y.done).length }; });
+  ok(logged.st === "some" && logged.rows === 1, "a sprint logs as a set", JSON.stringify(logged));
+  await page.click("#toast-undo").catch(() => {});
+  await page.evaluate(() => { if (window.__CB.dayOptionNow(6, "thu").id !== "thu_std") window.__CB.chooseDayOption("2027-02-04", "thu_std"); });
+  await page.waitForTimeout(400);
+  const kept = await page.evaluate(() => ({ now: window.__CB.dayOptionNow(6, "thu").id, earlier: document.querySelector("#panel-today").textContent.includes("Split-step sprint") }));
+  ok(kept.now === "thu_std" && kept.earlier, "back on the planned session, the sprint already logged stays in the day", JSON.stringify(kept));
+
+  /* Tuesday's jog and the coverage row. */
+  await page.evaluate(() => window.__CB.setTodayDate("2027-02-02"));
+  await page.waitForTimeout(400);
+  const tue = await page.evaluate(() => ({ titles: Array.from(document.querySelectorAll("#panel-today .t-sess h3")).map((x) => x.textContent), jog: Array.from(document.querySelectorAll("#panel-today .t-check b")).some((b) => /^Easy jog/.test(b.textContent)) }));
+  ok(tue.titles.some((t) => /^Gym B/.test(t)) && tue.titles.includes("Easy jog") && tue.jog, "Tuesday shows Gym B and then the easy jog", JSON.stringify(tue));
+  ok(errors.length === 0, "no errors in Today's chooser", errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* The Week view (all seven days show side by side on a desktop), a backup, the test week and Evidence. */
+  const { ctx, page, errors } = await open("2027-02-04", { phone: false });
+  await tab(page, "week");
+  await page.evaluate(() => window.__CB.setWeek(7));
+  await page.waitForTimeout(400);
+  const wk = await page.evaluate(() => ({ picks: Array.from(document.querySelectorAll(".day-opt select")).map((s) => s.id + "=" + s.value).join(" "), star: Array.from(document.querySelectorAll("#dopt-mon option")).filter((o) => /recommended/.test(o.textContent)).length, z2: (document.querySelector("#t-z2") || {}).textContent, sprint: document.body.textContent.includes("Sprints (sets of one sprint)") }));
+  ok(wk.picks === "dopt-mon=mon_std dopt-tue=tue_std dopt-wed=wed_std dopt-thu=thu_std dopt-fri=fri_std dopt-sat=sat_std dopt-sun=sun_std" && wk.star === 1, "the Week view has a menu of options under each day, with one marked recommended", JSON.stringify(wk));
+  ok(/20 min/.test(wk.z2 || "") && /goal 20\u201360/.test(wk.z2 || "") && wk.sprint, "coverage shows the jog minutes against 20 to 60 and a sprint row", JSON.stringify(wk));
+  await page.selectOption("#dopt-fri", "fri_jog");
+  await page.waitForTimeout(500);
+  const fri = await page.evaluate(() => { const C = window.__CB; const c = C.countWeek(7); return { now: C.dayOptionNow(7, "fri").id, z2: c.minutes.z2, rest: c.restDays, sel: document.querySelector("#dopt-fri").value, fri: Array.from(document.querySelectorAll("#d-fri .sess-title, #d-fri h4")).map((x) => x.textContent).join(" / ") }; });
+  ok(fri.now === "fri_jog" && fri.z2 === 40 && fri.rest === 1 && fri.sel === "fri_jog", "picking the Friday jog in the Week view adds it and keeps Friday a rest day in the count", JSON.stringify(fri));
+  const round = await page.evaluate(() => { const C = window.__CB; document.querySelector("#overlay").hidden = true; const okIn = C.handleImportText(JSON.stringify(C.backupObject())); return { okIn: okIn, now: (C.dayOptionNow(7, "fri") || {}).id }; });
+  ok(round.okIn === true && round.now === "fri_jog", "a backup carries the chosen option", JSON.stringify(round));
+  await page.evaluate(() => window.__CB.setTodayDate("2027-03-16"));
+  await tab(page, "today");
+  ok(await page.evaluate(() => !document.querySelector("#t-opts")), "the test week shows no options in Today");
+  await tab(page, "evidence");
+  const ev = await page.evaluate(() => { const t = document.querySelector("#panel-evidence").textContent; return ["Short sprints, and why they are short", "Day options and the recommended pick", "Conditioning: matches first, one easy jog", "Haugen, T., Seiler, S.", "Rumpf, M. C.", "Mendez-Villanueva, A.", "Tomlin, D. L."].filter((x) => !t.includes(x)); });
+  ok(ev.length === 0, "Evidence explains the sprints, the jog and the options, with their sources", ev.join("; "));
+  ok(errors.length === 0, "no errors in the Week view checks", errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* From one day to the next on the same phone: a match marked done on Wednesday, nothing on Thursday. */
+  const first = await open("2027-02-03");
+  await tab(first.page, "today");
+  await first.page.locator("#panel-today .t-sess.t-tennis .t-sess-done").first().click();
+  await first.page.waitForTimeout(500);
+  const saved = await first.page.evaluate(() => { const d = window.__CB.dayDoc("2027-02-03"); return !!(d && d.tennis && d.tennis.done); });
+  await first.page.evaluate(() => window.__CB.flushSave && window.__CB.flushSave());
+  await first.page.waitForTimeout(400);
+  await first.page.close();
+  const next = await open("2027-02-05", { context: first.ctx });
+  await tab(next.page, "today");
+  const r = await rec(next.page, "2027-02-05");
+  const shown = await next.page.evaluate(() => { const b = document.querySelector("#t-opts"); return b ? { open: b.open, rec: (document.querySelector('#t-opts .to-opt[data-rec="1"]') || {}).id } : null; });
+  ok(saved && !!r && r.logging === true && r.best === "fri_gym_c" && !!shown && shown.open === true && shown.rec === "opt-fri_gym_c", "two days later the app sees the missed Thursday and opens Friday's options on the make-up session", JSON.stringify({ saved, r, shown }));
+  ok(first.errors.length === 0 && next.errors.length === 0, "no errors across the two days", first.errors.concat(next.errors).join(" | "));
+  await first.ctx.close();
 }
 
 await browser.close();

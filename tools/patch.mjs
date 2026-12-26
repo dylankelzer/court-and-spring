@@ -1,7 +1,9 @@
 /* Court & Spring: changes to the Court & Barbell page (its HTML, CSS and script), each an exact replacement that
    must match the expected number of times, so a change in the baseline stops the build instead of passing
    unnoticed. */
+import fs from "node:fs";
 const R = String.raw;
+const here = (name) => fs.readFileSync(new URL("./" + name, import.meta.url), "utf8").trim();
 
 /* [from, to, count]; count "+" means one or more. */
 export const PATCHES = [
@@ -209,7 +211,16 @@ export const PATCHES = [
   [`onclick: () => { state.logs.tennis = state.logs.tennis.filter((x) => x.id !== e.id); commit(); } }, "\\u2715"))))),\n    h("tbody", null, MET.map((m) => h("tr", { "data-metric": m.id }, h("td", null, m.label), h("td", null, dashify(m.target) || "-"),`,
     `onclick: () => { dropLogValues(e.id, MET.map((m) => m.id)); commit(); } }, "\\u2715"))))),\n    h("tbody", null, MET.map((m) => h("tr", { "data-metric": m.id }, h("td", null, m.label), h("td", null, dashify(m.target) || "-"),`, 1],
   [`      if (ex) ex.v = Object.assign({}, ex.v || {}, vals); else state.logs.tennis.push({ id: rid("t-"), week: n0, v: vals });\n      showFold("tlog", n0);`,
-    `      if (ex) ex.v = Object.assign({}, ex.v || {}, vals); else state.logs.tennis.push({ id: rid("t-"), week: n0, v: vals });\n      showFold("tlog", n0);`, 1]
+    `      if (ex) ex.v = Object.assign({}, ex.v || {}, vals); else state.logs.tennis.push({ id: rid("t-"), week: n0, v: vals });\n      showFold("tlog", n0);`, 1],
+
+  /* ---------------------------------------------------------------- jogging, sprints and day options */
+  /* The chooser's code (tools/options.js) and styles (tools/options.css) go in whole; the rest are the hooks. */
+  ["window.__CB = {\n", here("options.js") + "\n\nwindow.__CB = {\n  dayOptionNow: dayOptionNow, recommendDay: recommendDay, chooseDayOption: chooseDayOption, qualOf: qualOf,\n", 1],
+  [".t-sess { display: grid; gap: 10px; padding: 12px;", here("options.css") + "\n.t-sess { display: grid; gap: 10px; padding: 12px;", 1],
+  ["  add(body, renderWeightRow(date, w));\n", "  add(body, renderWeightRow(date, w));\n  add(body, renderDayOptions(date));\n", 1],
+  ["  add(sec, renderMealStrip(w, d));\n", "  add(sec, renderMealStrip(w, d));\n  add(sec, renderDayOptionPick(w, d));\n", 1],
+  [R`add(tp, trow("t-z2", "Zone 2", mn.z2 + " min \u00b7 up to " + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : "ok"));`,
+    R`add(tp, trow("t-z2", "Easy jog (zone 2)", mn.z2 + " min \u00b7 goal " + z2[0] + "\u2013" + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : mn.z2 < z2[0] ? (mn.z2 ? "low" : "none") : "ok"));`, 1]
 ];
 
 /* Regular-expression replacements: [regex, replacement, count]. */
