@@ -1,0 +1,25 @@
+/* Day options (Court & Spring): the chooser in Today and the menu in the Week view. */
+.t-opts { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--r-md); background: var(--surface); min-width: 0; }
+.t-opts.is-off { border-left-color: var(--ball); }
+.t-opts > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; }
+.t-opts .to-k { flex-basis: 100%; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); }
+.t-opts .to-cur { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.t-opts > summary { list-style: none; }
+.t-opts > summary::-webkit-details-marker { display: none; }
+.t-opts .to-more { margin-left: auto; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); white-space: nowrap; }
+.t-opts .to-more::after { content: " \25BE"; }
+.t-opts[open] .to-more::after { content: " \25B4"; }
+.tag.rec { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.tag.alt { background: var(--ball); color: var(--ball-fg); border-color: var(--ball); white-space: normal; }
+.to-why { margin: 0; padding: 0 12px 10px; font-size: var(--fs-sm); }
+.to-list { display: grid; gap: 6px; padding: 0 12px 10px; }
+.to-opt { display: grid; gap: 3px; width: 100%; min-height: 48px; padding: 8px 10px; border: 2px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--fg); font: inherit; text-align: left; touch-action: manipulation; cursor: pointer; }
+.to-opt.is-on { border-color: var(--accent); background: var(--accent-soft); cursor: default; }
+.to-opt:disabled { cursor: default; opacity: 0.75; }
+.to-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.to-h b { min-width: 0; overflow-wrap: anywhere; }
+.to-sub { font-size: var(--fs-xs); color: var(--fg-muted); }
+.to-sub.to-no { color: var(--fg); font-weight: 600; }
+.to-foot { margin: 0; padding: 0 12px 10px; font-size: var(--fs-xs); color: var(--fg-muted); }
+.day-opt { display: grid; gap: 2px; margin: 6px 0 2px; min-width: 0; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); }
+.day-opt select { display: block; width: 100%; min-width: 0; min-height: 32px; font: inherit; font-size: var(--fs-xs); font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--fg); text-overflow: ellipsis; }
