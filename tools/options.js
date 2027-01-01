@@ -85,6 +85,13 @@ function optLogging(real) {
   for (let i = 1; i <= 14; i++) if (optTrained(dayDoc(addDays(real, -i)))) return true;
   return false;
 }
+/* The first day of the program with training logged, or null. Earlier days cannot have been logged (the app was
+   not in use yet), so they are taken as done as planned. */
+function optFirstLog(real) {
+  let first = null;
+  Object.keys(DL.docs).forEach((dt) => { if (dt >= PROGRAM_START && dt < real && (!first || dt < first) && optTrained(DL.docs[dt])) first = dt; });
+  return first;
+}
 let OPT_STD = null;
 function optStdQual() {
   if (!OPT_STD) {
@@ -93,14 +100,23 @@ function optStdQual() {
   }
   return OPT_STD;
 }
-/* What one earlier day delivered: what was logged, or what was planned for a day still to come, a day before the
-   program (the standard week) or a stretch with nothing logged at all. */
+/* What one earlier day delivered: what was logged, or what the day holds for a day still to come, a day before the
+   program (the standard week), a day before the first logged one, or a stretch with nothing logged at all. */
 function qualOn(date, ctx) {
   if (date < PROGRAM_START) return optStdQual()[dayOfDate(date)];
   if (date > PROGRAM_END) return qualOf([]);
   const xs = dayInfo(date).sessions || [];
-  if (date >= ctx.real || !ctx.logging) return qualOf(xs);
+  if (date >= ctx.real || !ctx.logging || !ctx.first || date < ctx.first) return qualOf(xs);
   return qualOf(xs, (x, r) => optLogged(date, x, r));
+}
+/* What the plan itself scheduled on a date, whatever option the day shows now: the week's layout as written (a
+   taper, test or transition week has its own) or the shared plan. */
+function planQual(date) {
+  if (date < PROGRAM_START) return optStdQual()[dayOfDate(date)];
+  if (date > PROGRAM_END) return qualOf([]);
+  const w = weekOfDate(date); const d = dayOfDate(date);
+  const lay = (isSpecial(w) ? SPEC.layouts[wkKey(w)] : (state.templateLayout || SPEC.layouts.default)) || {};
+  return qualOf((lay[d] || []).map((s) => ({ s: s, rs: (s.items || []).map((it) => resolveItem(it, w)), view: sessView(s, w) })));
 }
 /* Two or more low ratings at the latest weekly check-in in the week before. */
 function optLowCheckin(date) {
@@ -121,10 +137,12 @@ function optHabit(date, d, real) {
 }
 function optList(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
 
-/* The options of one date with the recommended one. Each kind of work has a weekly count and a weight; what the
-   six days before did not supply is "due", and an option scores the weight of the due work it supplies. The
-   planned session wins ties. Not recommended: leg work the day after leg work, and a make-up session whose work
-   is not due. Null when the day offers no options. */
+/* The options of one date with the recommended one. Each kind of work has a weight. What the plan scheduled for
+   the six days before and for this day, less what those six days supplied, is "due" (so a taper or transition
+   week leaves no debt), and an option scores the weight of the due work it supplies. The planned session wins
+   ties. Not recommended: leg work the day after leg work, a make-up session whose work is not due, a stand-in
+   for a match while a match is due, and a make-up or added session after a low check-in. Null when the day
+   offers no options. */
 function recommendDay(date) {
   const w = weekOfDate(date);
   if (!w || movedMeetOn(date) || meetMovedFrom(date)) return null;
@@ -133,27 +151,33 @@ function recommendDay(date) {
   if (!cur) return null;
   const opts = DAY_OPTS[d];
   const real = todayISO();
-  const ctx = { real: real, logging: optLogging(real) };
-  const done = {}; PRIOS.forEach((p) => { done[p.id] = 0; });
+  const ctx = { real: real, logging: optLogging(real), first: optFirstLog(real) };
+  const done = {}; const plan = {}; PRIOS.forEach((p) => { done[p.id] = 0; plan[p.id] = 0; });
   let prev = null;
   for (let i = 6; i >= 1; i--) {
-    const q = qualOn(addDays(date, -i), ctx);
-    PRIOS.forEach((p) => { done[p.id] += q[p.id] || 0; });
+    const dt = addDays(date, -i);
+    const q = qualOn(dt, ctx); const pq = planQual(dt);
+    PRIOS.forEach((p) => { done[p.id] += q[p.id] || 0; plan[p.id] += pq[p.id] || 0; });
     if (i === 1) prev = q;
   }
-  const need = {}; PRIOS.forEach((p) => { need[p.id] = Math.max(0, p.perWeek - done[p.id]); });
+  const today = planQual(date);
+  const need = {}; PRIOS.forEach((p) => { need[p.id] = Math.max(0, Math.min(p.perWeek, plan[p.id] + (today[p.id] || 0)) - done[p.id]); });
   if (prev && prev.sprint) need.sprint = 0;
   const low = optLowCheckin(date);
   const habit = optHabit(date, d, real);
   const part = (p, q) => p.weight * Math.min(need[p.id], q[p.id] || 0);
+  let stdMatch = 0;
   const rows = opts.map((o, i) => {
     const xs = optionInfo(w, d, o);
     const q = qualOf(xs);
+    if (i === 0) stdMatch = q.match;
     let value = 0; const covers = [];
     PRIOS.forEach((p) => { const v = part(p, q); if (v > 0) { value += v; covers.push(p); } });
     let blocked = "";
     if (q.legs && prev && prev.legs) blocked = "Not recommended: leg work the day after leg work.";
     else if (Array.isArray(o.due) && !o.due.some((k) => need[k] >= 0.5)) blocked = "Not needed now: the work it makes up is not due.";
+    else if (Array.isArray(o.due) && low) blocked = "Not recommended this week: your last check-in called for a lighter week.";
+    else if (i > 0 && stdMatch >= 1 && q.match < 1 && need.match >= 0.5) blocked = "For a day when the match cannot be played.";
     const plain = value + (i === 0 ? 1 : 0);
     const extra = (low && o.light ? 4 : 0) + (habit[o.id] || 0);
     return { opt: o, q: q, covers: covers, blocked: blocked, plain: plain, score: blocked ? -1 : plain + extra, minutes: optionMinutes(xs), habit: habit[o.id] || 0 };

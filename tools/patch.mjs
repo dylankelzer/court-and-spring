@@ -220,7 +220,58 @@ export const PATCHES = [
   ["  add(body, renderWeightRow(date, w));\n", "  add(body, renderWeightRow(date, w));\n  add(body, renderDayOptions(date));\n", 1],
   ["  add(sec, renderMealStrip(w, d));\n", "  add(sec, renderMealStrip(w, d));\n  add(sec, renderDayOptionPick(w, d));\n", 1],
   [R`add(tp, trow("t-z2", "Zone 2", mn.z2 + " min \u00b7 up to " + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : "ok"));`,
-    R`add(tp, trow("t-z2", "Easy jog (zone 2)", mn.z2 + " min \u00b7 goal " + z2[0] + "\u2013" + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : mn.z2 < z2[0] ? (mn.z2 ? "low" : "none") : "ok"));`, 1]
+    R`add(tp, trow("t-z2", "Easy jog (zone 2)", mn.z2 + " min \u00b7 goal " + z2[0] + "\u2013" + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : mn.z2 < z2[0] ? (mn.z2 ? "low" : "none") : "ok"));`, 1],
+  /* Choosing a day's option gives the week its own layout, so this note now often names several weeks: the
+     baseline's wording only fits one. */
+  [`(forks.length > 1 ? " have" : " has") + " its own layout and stays as is."`,
+    `(forks.length > 1 ? " have their own layouts and stay as they are." : " has its own layout and stays as is.")`, 1],
+
+  /* ---------------------------------------------------------------- findings of the simulated-use test */
+  /* A browser that refuses site data. The baseline said "Saved" until the first entry failed and then blamed a
+     full phone; the page now says at once that nothing is kept, and why. */
+  [`function lsSet(k, v) { try { if (window.localStorage) window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }`,
+    `function lsSet(k, v) { try { if (!window.localStorage) return false; window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }\n` +
+    `/* A browser set to refuse site data: nothing written here survives, and the page says so. */\n` +
+    `const LS_BLOCKED = (() => { try { const s = window.localStorage; if (!s) return true; s.getItem("probe"); return false; } catch (e) { return true; } })();`, 1],
+  [R`    return P.localOk !== false && DL.localOk !== false ? { k: "local", t: "Saved on this " + where + " only" } : { k: "error", t: "Not saved: this " + where + "\u2019s storage is full" };`,
+    R`    if (LS_BLOCKED) return { k: "error", t: "Not saved: this browser is blocking storage" };` + "\n" +
+    R`    return P.localOk !== false && DL.localOk !== false ? { k: "local", t: "Saved on this " + where + " only" } : { k: "error", t: "Not saved: this " + where + "\u2019s storage is full" };`, 1],
+  ["  sbPersist();\n  sbRegister();\n  sbInstallHint();\n",
+    "  sbPersist();\n  sbRegister();\n  sbInstallHint();\n" +
+    `  if (LS_BLOCKED) showBanner("This browser is blocking storage for this site, so nothing you log here will be kept. Allow cookies and website data for this site, then reload.", "warn", "blocked");\n`, 1],
+
+  /* A clock that reads earlier than the saved data (set back, or corrected, between two openings). Edit times
+     started again from the clock on every opening, so an entry made then was older than the value it replaced:
+     the merge with the saved copy undid it, and Today was redrawn under the user's finger. The newest edit time
+     read from storage is now the floor for the next one. */
+  [`function nextStamp() { const t = Math.max(Date.now(), DL.lastStamp + 1); DL.lastStamp = t; return t; }`,
+    `function nextStamp() { const t = Math.max(Date.now(), DL.lastStamp + 1); DL.lastStamp = t; return t; }\n` +
+    `/* An edit time read from storage, a backup or another tab: the next edit made here must come out newer, even\n` +
+    `   when this phone's clock now reads earlier. A time more than a year ahead is taken as damage and ignored. */\n` +
+    `function stampSeen(t) { if (isNum(t) && t > DL.lastStamp && t < Date.now() + 366 * 864e5) DL.lastStamp = t; }`, 1],
+  [`  try { const o = JSON.parse(lsGet(LS_DAY + date) || "null"); return isObj(o) ? cleanDayDoc(o, date) : null; } catch (e) { return null; }`,
+    `  try {\n` +
+    `    const o = JSON.parse(lsGet(LS_DAY + date) || "null"); const d = isObj(o) ? cleanDayDoc(o, date) : null;\n` +
+    `    if (d) { stampSeen(d.updatedAt); if (isObj(d.ts)) Object.keys(d.ts).forEach((k) => stampSeen(d.ts[k])); }\n` +
+    `    return d;\n` +
+    `  } catch (e) { return null; }`, 1],
+  [`  Object.keys(t).slice(0, 5000).forEach((k) => { if (TS_KEY_RE.test(k) && numIn(t[k], 0, 1e14)) out[k] = t[k]; });`,
+    `  Object.keys(t).slice(0, 5000).forEach((k) => { if (TS_KEY_RE.test(k) && numIn(t[k], 0, 1e14)) { out[k] = t[k]; stampSeen(t[k]); } });`, 1],
+
+  /* The header's name is set in a condensed web font. When that font cannot load, an iPhone fell back to a wide
+     one and the name was cut short ("COURT & SPR..."); a condensed font the iPhone already has now comes first. */
+  [`--font-display: "Big Shoulders Display", "Oswald", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;`,
+    `--font-display: "Big Shoulders Display", "Oswald", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;`, 1],
+
+  /* Safari on an iPhone, before the app is on the Home Screen: say why to install first (Safari can delete a
+     website's stored data after seven days of Safari use without a visit; WebKit, 2020), once more for anyone
+     who saw the baseline's shorter hint, and keep the reason in More for as long as it applies. */
+  [`  if (!sbIOS() || sbInstalled() || sbInfo().hintDone) return;\n  sbPut({ hintDone: true });`,
+    `  if (!sbIOS() || sbInstalled() || sbInfo().hint2Done) return;\n  sbPut({ hint2Done: true });`, 1],
+  [R`  showBanner("To install: tap Share, then Add to Home Screen. The Home Screen app keeps its own copy of your plan and logs, apart from Safari\u2019s.", "info", "install");`,
+    R`  showBanner("Add this app to the Home Screen before you log: tap Share, then Add to Home Screen. Safari can clear a website\u2019s saved data after seven days without a visit, and the Home Screen app keeps its own copy of your plan and logs.", "info", "install");`, 1],
+  [R`p.textContent = "Your plan and logs live in this phone\u2019s browser storage, nowhere else. Use Save backup to keep a copy or to move them to another phone.";`,
+    R`p.textContent = "Your plan and logs live in this phone\u2019s browser storage, nowhere else. Use Save backup to keep a copy or to move them to another phone." + (sbIOS() && !sbInstalled() ? " You are using the app in Safari, which can clear a website\u2019s saved data after seven days without a visit. Add the app to the Home Screen (Share, then Add to Home Screen) and log there. A backup saved here can be imported there." : "");`, 1]
 ];
 
 /* Regular-expression replacements: [regex, replacement, count]. */

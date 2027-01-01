@@ -45,7 +45,7 @@ async function open(date, opts) {
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_FAILED|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e.message)));
-  if (date) await page.clock.setFixedTime(new Date(date + "T17:00:00"));
+  if (date) await page.clock.setFixedTime(new Date(date + "T" + (o.time || "17:00") + ":00"));
   await page.goto(URL0 + "index.html");
   await page.waitForFunction(() => !!window.__CB && document.querySelector("#save-status") && document.querySelector("#save-status").getAttribute("data-state") !== "connecting", null, { timeout: 15000 });
   return { ctx: ctx, page: page, errors: errors };
@@ -356,12 +356,46 @@ for (const [label, device, date, fill, want, text, pre] of [
   ["a week fully logged (Friday)", "2027-02-05", "2027-02-05", ["2027-01-25", "2027-02-04", []], "fri_std", /a rest day/],
   ["a week fully logged (Thursday)", "2027-02-04", "2027-02-04", ["2027-01-25", "2027-02-03", []], "thu_std", /a jump session, sprints and machine strength work/],
   ["no sprints for ten days", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", ["2027-02-04"]], "mon_speed", /sprints/],
-  ["two low check-in ratings", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", [], { "2027-02-07": { checkin: { sleep: 2, soreness: 2, stress: 4, energy: 3, t: 1 } } }], "mon_express", /check-in/]
+  ["two low check-in ratings", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", [], { "2027-02-07": { checkin: { sleep: 2, soreness: 2, stress: 4, energy: 3, t: 1 } } }], "mon_express", /check-in/],
+  /* Found by the simulated users (tools/simulate-use.mjs): four cases the first version got wrong. */
+  ["a taper and a transition week, all logged", "2027-03-29", "2027-03-29", ["2027-03-08", "2027-03-28", []], "mon_std", /plan as written/],
+  ["a first logged weekend in week 1", "2027-01-04", "2027-01-04", ["2027-01-02", "2027-01-03", []], "mon_std", /plan as written/],
+  ["a missed Monday and Tuesday (match day)", "2027-02-03", "2027-02-03", ["2027-01-25", "2027-02-02", ["2027-02-01", "2027-02-02"]], "wed_std", /match play/],
+  ["a missed Thursday and a low check-in", "2027-02-05", "2027-02-05", ["2027-01-25", "2027-02-04", ["2027-02-04"], { "2027-01-31": { tennis: { done: true }, checkin: { sleep: 2, soreness: 1, stress: 3, energy: 3, t: 1 } } }], "fri_std", /plan as written/]
 ]) {
   const { ctx, page, errors } = await open(device);
   await page.evaluate(([f, a]) => (0, eval)("(" + f + ")").apply(null, a), [FILL, fill]);
   const r = await rec(page, date);
   ok(!!r && r.best === want && text.test(r.why) && r.logging === true && errors.length === 0, "after " + label + " the recommended option is " + want, JSON.stringify(r) + errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* The cautions those cases rest on, and the year as a whole for someone who does everything as planned. */
+  const { ctx, page, errors } = await open("2027-02-05");
+  await page.evaluate(([f, a]) => (0, eval)("(" + f + ")").apply(null, a), [FILL, ["2027-01-25", "2027-02-04", ["2027-02-04"], { "2027-01-31": { tennis: { done: true }, checkin: { sleep: 2, soreness: 1, stress: 3, energy: 3, t: 1 } } }]]);
+  const low = await rec(page, "2027-02-05");
+  const mk = low && low.rows.find((x) => x.id === "fri_gym_c");
+  ok(!!mk && /lighter week/.test(mk.blocked), "after a low check-in a make-up session is not recommended, and says why", JSON.stringify(mk));
+  await page.evaluate(([f, a]) => { const C = window.__CB; Object.keys(C.DL.docs).forEach((k) => { delete C.DL.docs[k]; C.DL.ver[k] = (C.DL.ver[k] || 0) + 1; }); (0, eval)("(" + f + ")").apply(null, a); }, [FILL, ["2027-01-25", "2027-02-02", ["2027-02-01", "2027-02-02"]]]);
+  const wed = await rec(page, "2027-02-03");
+  const standIns = wed ? wed.rows.filter((x) => x.id !== "wed_std") : [];
+  ok(standIns.length === 2 && standIns.every((x) => /match cannot be played/.test(x.blocked)), "a stand-in for a match is never recommended while the match is due", JSON.stringify(standIns));
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await open("2027-10-04");
+  const year = await page.evaluate(([f]) => {
+    const C = window.__CB; const S = C.SPEC;
+    (0, eval)("(" + f + ")")(S.weeks[0].start, "2027-10-03", []);
+    const out = []; let days = 0;
+    for (let t = Date.parse(S.weeks[0].start + "T12:00:00Z"); t <= Date.parse("2027-10-03T12:00:00Z"); t += 86400000) {
+      const dt = new Date(t).toISOString().slice(0, 10); const R = C.recommendDay(dt); if (!R) continue;
+      days++; if (R.best.opt.id !== R.cur.id) out.push(dt + " " + R.best.opt.id);
+    }
+    return { days: days, off: out };
+  }, [FILL]);
+  ok(year.days >= 230 && year.off.length === 0, "with every session of the year logged as planned, every day recommends its planned session", year.days + " days; " + year.off.slice(0, 8).join(", "));
+  ok(errors.length === 0, "no errors in the whole-year check", errors.join(" | "));
   await ctx.close();
 }
 {
@@ -467,6 +501,85 @@ for (const [label, device, date, fill, want, text, pre] of [
   ok(saved && !!r && r.logging === true && r.best === "fri_gym_c" && !!shown && shown.open === true && shown.rec === "opt-fri_gym_c", "two days later the app sees the missed Thursday and opens Friday's options on the make-up session", JSON.stringify({ saved, r, shown }));
   ok(first.errors.length === 0 && next.errors.length === 0, "no errors across the two days", first.errors.concat(next.errors).join(" | "));
   await first.ctx.close();
+}
+
+/* ------------------------------------------------------------------ findings of the simulated-use test */
+{
+  /* A browser that refuses site data: the page says at once that nothing is kept. */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+  await ctx.route((u) => !u.href.startsWith(URL0), (r) => r.abort());
+  await ctx.addInitScript(() => { Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } }); });
+  const b = await open("2027-02-03", { context: ctx });
+  const st = await b.page.evaluate(() => ({ state: document.querySelector("#save-status").getAttribute("data-state"), text: document.querySelector("#save-status").innerText, banner: (document.querySelector("#banner-slot") || {}).innerText || "" }));
+  ok(st.state === "error" && /blocking storage/.test(st.text) && /nothing you log here will be kept/.test(st.banner), "a browser that refuses site data is reported before anything is logged", JSON.stringify(st));
+  ok(b.errors.length === 0, "no errors with storage refused", b.errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* A clock set back between two openings: the entry made after it still replaces the older saved value. */
+  const done = "#panel-today .t-sess.t-tennis .t-sess-done";
+  const read = (page) => page.evaluate((sel) => ({ pressed: document.querySelector(sel).getAttribute("aria-pressed"), saved: !!((JSON.parse(localStorage.getItem("court-spring.day.v1.2027-02-03") || "null") || {}).tennis || {}).done }), done);
+  const a = await open("2027-02-03");
+  await tab(a.page, "today");
+  await a.page.locator(done).first().click();
+  await a.page.waitForTimeout(500);
+  const first = await read(a.page);
+  await a.page.close();
+  const b = await open("2027-02-03", { context: a.ctx, time: "16:00" });
+  await tab(b.page, "today");
+  await b.page.locator(done).first().click();
+  await b.page.waitForTimeout(700);
+  const second = await read(b.page);
+  await b.page.close();
+  const c = await open("2027-02-03", { context: a.ctx, time: "16:05" });
+  await tab(c.page, "today");
+  const third = await read(c.page);
+  ok(first.pressed === "true" && first.saved && second.pressed === "false" && !second.saved && third.pressed === "false" && !third.saved,
+    "an entry made after the clock was set back still replaces the older saved value", JSON.stringify({ first, second, third }));
+  ok(a.errors.concat(b.errors, c.errors).length === 0, "no errors with the clock set back", a.errors.concat(b.errors, c.errors).join(" | "));
+  await a.ctx.close();
+}
+{
+  /* Safari on an iPhone, not yet on the Home Screen: the reason to install first is shown, and stays in More. */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: "block", hasTouch: true, isMobile: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1" });
+  await ctx.route((u) => !u.href.startsWith(URL0), (r) => r.abort());
+  const b = await open("2027-02-03", { context: ctx });
+  const banner = await b.page.evaluate(() => (document.querySelector("#banner-slot") || {}).innerText || "");
+  await tab(b.page, "more");
+  const where = await b.page.evaluate(() => (document.querySelector("#more-where") || {}).innerText || "");
+  ok(/before you log/.test(banner) && /seven days without a visit/.test(banner) && /seven days without a visit/.test(where) && /Add the app to the Home Screen/.test(where),
+    "in Safari on an iPhone the app says why to add it to the Home Screen before logging", JSON.stringify({ banner, where }));
+  ok(b.errors.length === 0, "no errors in Safari's phone layout", b.errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* The guided warm-up on a gym day: start, close part-way, reopen the app, resume, finish. */
+  const a = await open("2027-02-01");
+  await tab(a.page, "today");
+  const startId = await a.page.locator("#t-body .wu-start").first().getAttribute("id");
+  const dom = (startId || "").replace(/^[a-z]+b-/, "");
+  const wu = (page) => page.evaluate(() => { const p = document.querySelector("#wu-panel"); return { open: !!p && p.getBoundingClientRect().height > 0, count: (document.querySelector("#wu-count") || {}).innerText || "", next: (document.querySelector("#wu-next") || {}).innerText || "" }; });
+  await a.page.locator("#" + startId).click();
+  await a.page.waitForTimeout(400);
+  const opened = await wu(a.page);
+  await a.page.locator("#wu-next").click(); await a.page.waitForTimeout(200);
+  await a.page.locator("#wu-next").click(); await a.page.waitForTimeout(200);
+  await a.page.locator("#wu-close").click(); await a.page.waitForTimeout(400);
+  const paused = await a.page.evaluate((d) => ((document.querySelector("#twu-" + d) || {}).innerText || "").replace(/\s+/g, " "), dom);
+  await a.page.close();
+  const b = await open("2027-02-01", { context: a.ctx, time: "17:10" });
+  await tab(b.page, "today");
+  await b.page.locator("#t-body .wu-start").first().click();
+  await b.page.waitForTimeout(400);
+  const resumed = await wu(b.page);
+  let taps = 0; let last = resumed;
+  for (; taps < 40; taps++) { last = await wu(b.page); if (!last.open) break; await b.page.locator("#wu-next").click(); await b.page.waitForTimeout(120); }
+  const end = await b.page.evaluate((d) => ({ checked: !!(document.querySelector("#twuc-" + d) || {}).checked, saved: !!localStorage.getItem("court-spring.day.v1.2027-02-01") }), dom);
+  ok(opened.open && /^Step 1 of \d+/.test(opened.count) && /Paused at step 3 of/.test(paused) && resumed.open && /^Step 3 of/.test(resumed.count) && !last.open && taps < 40 && end.checked && end.saved,
+    "the guided warm-up starts, pauses, resumes after the app is reopened, and marks the warm-up done at the end", JSON.stringify({ opened, paused: paused.slice(0, 120), resumed, taps, end }));
+  ok(a.errors.concat(b.errors).length === 0, "no errors in the guided warm-up", a.errors.concat(b.errors).join(" | "));
+  await a.ctx.close();
 }
 
 await browser.close();
