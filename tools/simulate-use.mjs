@@ -151,6 +151,15 @@ const log = []; const t0 = Date.now(); let taps = 0; const timing = [];
     let done = 0; let total = 0; let skipped = 0;
     for (const uid of uids) {
       const art = page.locator("#tx-" + uid);
+      /* An exercise waiting its turn is folded to one line. The one whose turn has come opens by itself a frame
+         or two after the last tick (so two frames pass first); any other opens on a tap on its line, as a user
+         would open it. */
+      const folded = () => art.evaluate((el) => el.classList.contains("is-waiting") && el.classList.contains("is-folded")).catch(() => false);
+      if (await folded()) await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)))));
+      if (await folded()) {
+        await tap(art.locator(".t-ex-sum"), "the folded line of " + uid, iso); await page.waitForTimeout(60);
+        if (!(await art.locator(".set-row").first().isVisible().catch(() => false))) note(iso, "the folded exercise " + uid + " did not open on a tap");
+      }
       if (rnd() < P.skipEx) {
         if (await tap(page.locator("#tmenu-" + uid), "the menu of " + uid, iso)) { const sk = page.locator("#tskip-" + uid); if (await sk.count()) { await tap(sk, "Skip exercise", iso); skipped++; await page.waitForTimeout(80); continue; } else await page.keyboard.press("Escape"); }
       }

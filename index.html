@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-0EmWtfwW+Z0dx3sAKwTcx1k6K5oAE1ARCffCfVkuOgg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-+1GeGE7Ujl2RWCRK2glGd+yWfvVFI6N1Vb657oma/TE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Dylan's tennis and plyometric year, 40 weeks in three cycles: today's sessions with their jumps and loads, the week, meals and progress.">
 <meta name="application-name" content="Court &amp; Spring">
 <meta name="theme-color" content="#111c2a" media="(prefers-color-scheme: light)">
@@ -21,7 +21,7 @@
 <title>Court & Spring</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,600;0,700;1,400&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,600;0,700;1,400&family=Big+Shoulders+Display:wght@700;800&display=swap">
 <style>
 /* Layout: a scoreboard band over the week rail; each week is a 7-column court (>=1200px), 3/2/1 columns below; a dock at the foot carries coverage, rep schemes and the library. */
 :root {
@@ -33,7 +33,7 @@
   --ball: #c6d82b;        /* optic yellow */
   --font-display: "Big Shoulders Display", "Oswald", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
   --font-ui: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-mono: var(--font-ui);
 }
 :root {
   --surface-2: #f1f4f8;
@@ -1806,6 +1806,123 @@ h5.mn-name { font-size: var(--fs-base); }
   .sw-actions { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .mn-actions .btn, .mn-stores button, .sw-chip, .sw-sel select, .sw-top .btn, .sw-prev-top .btn, .sw-nowrow .btn { min-height: 44px; }
 }
+/* ================================================================ Court & Spring: a calmer interface
+   This sheet comes last in the page's styles. It changes how things look and where they sit, never what they
+   do: softer cards, thinner lines, one reading font with even-width numerals where the baseline used a
+   monospace, rounder controls with one filled button for the next step, and a shorter top of the Today screen
+   on a phone. Every control keeps its 44 px touch size, and the edge of every field and button stays in
+   --line-strong, which has a contrast of 3:1 or more against the cards in both themes (WCAG 2.2, 1.4.11). */
+:root { --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --card-shadow: 0 1px 2px rgb(17 28 42 / 0.05), 0 6px 18px rgb(17 28 42 / 0.06); }
+/* (A shadow that draws nothing, not "none": the variable is used inside lists of shadows.) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --card-shadow: 0 0 0 transparent; } }
+:root[data-theme="dark"] { --card-shadow: 0 0 0 transparent; }
+body, input, select, textarea, button { font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- controls */
+input[type="number"], input[type="text"], input[type="search"], input[type="date"], select, textarea { border-width: 1px; border-radius: 10px; transition: border-color 0.12s, box-shadow 0.12s; }
+input[type="number"]:focus, input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.btn { border-radius: 10px; border-color: var(--line-strong); transition: background-color 0.12s, border-color 0.12s; }
+.btn.small { border-radius: 9px; }
+.btn.ghost { border-color: transparent; }
+.btn.primary { border-color: var(--accent); box-shadow: 0 1px 2px rgb(17 28 42 / 0.18); }
+.badge { padding: 2px 8px; border-radius: var(--r-pill); letter-spacing: 0.06em; }
+.tag { border-radius: var(--r-pill); }
+/* One done control everywhere, now a soft square with a thin edge; done fills it green. */
+.done-btn, .db-box { border-width: 1.5px; border-radius: 12px; background: var(--surface); transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
+@media (hover: hover) { .done-btn:not([aria-pressed="true"]):hover { border-color: var(--accent); color: var(--accent); } }
+.rpe-cell { border-radius: 10px; }
+.rpe-chip { border-radius: 10px; }
+.stp-b { border-width: 1px; border-radius: 12px; background: var(--surface-2); }
+.stp-v { border-bottom-width: 1px; }
+
+/* ---------------------------------------------------------------- cards */
+.t-sess { padding: 16px 12px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: inset 0 4px 0 var(--tc, var(--line-strong)), var(--card-shadow); }
+.t-sess-h h3 { font-size: 1.0625rem; letter-spacing: -0.005em; }
+.t-strip, .t-opts, .t-bw { border-radius: var(--r-md); }
+.t-sess-done { border-width: 1.5px; border-radius: 14px; }
+.t-sess-sum { border-radius: var(--r-md); }
+.t-wu { border-left-width: 1px; border-radius: var(--r-md); box-shadow: inset 4px 0 0 var(--ball); padding-left: 15px; }
+.to-opt, .tl-btn, .t-check-l input[type="checkbox"] { border-width: 1.5px; }
+.set-row.is-done { box-shadow: none; }
+.set-row.is-done .done-btn { box-shadow: none; }
+.t-ex .sets .set-row.is-focus { border-width: 1.5px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 4px var(--accent-soft); padding: 12px; }
+/* The next set's check is the one filled button on the screen. */
+.set-row.is-focus .done-btn:not([aria-pressed="true"]) { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); box-shadow: 0 1px 2px rgb(17 28 42 / 0.2); }
+@media (hover: hover) { .set-row.is-focus .done-btn:not([aria-pressed="true"]):hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-fg); } }
+.set-head { letter-spacing: 0.06em; color: var(--fg-soft); }
+
+/* ---------------------------------------------------------------- an exercise card */
+.t-ex { gap: 4px; padding-top: 12px; padding-bottom: 8px; }
+.t-ex-name { font-size: 1.0625rem; letter-spacing: -0.005em; }
+.t-target { gap: 0; font-size: var(--fs-base, 1rem); font-weight: 600; }
+.t-last, .t-ex-meta { font-size: var(--fs-sm); }
+.t-ex-links { color: var(--fg-muted); }
+.t-ex-links .link-btn, .t-ex-links .why { text-decoration: none; font-weight: 600; }
+.t-ex .sets { margin-top: 6px; }
+/* The note and "+ Add set" share one line; an open note takes the full width above the button. */
+.t-ex-body { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+.t-ex-body > * { grid-column: 1 / -1; }
+.t-ex-body > .t-notes:not([open]) { grid-column: 1; }
+.t-ex-body > .t-notes:not([open]) + .t-ex-btns { grid-column: 2; align-self: center; }
+.t-ex-btns .btn { color: var(--fg-muted); font-weight: 600; }
+/* "Cue" sits at the end of the rest line instead of on a line of its own; what it opens shows under that line.
+   (Open plates come between the two, and then "Cue" takes its own line again.) */
+.t-ex-meta { min-height: 44px; padding-right: 4.5rem; }
+.t-ex-body > .t-how { margin-top: -50px; pointer-events: none; }
+.t-ex-body > .t-how > * { pointer-events: auto; }
+.t-ex-body > .t-how > summary { width: fit-content; min-width: 44px; min-height: 44px; margin-left: auto; padding-left: 12px; justify-content: flex-end; }
+.t-ex-body > .plates:not([hidden]) + .t-how { margin-top: 0; }
+/* A folded card: a finished exercise, or one waiting its turn. One line, the whole of it a button. */
+.t-ex.is-folded { gap: 0; padding-top: 2px; padding-bottom: 2px; }
+.t-ex.cv-late.is-folded { contain-intrinsic-height: auto 56px; }
+.t-ex-sum { min-height: 52px; padding: 8px 32px 8px 0; gap: 0 10px; align-items: center; border-radius: 10px; }
+.t-ex-sum::after { content: ""; right: 8px; width: 8px; height: 8px; border-right: 2px solid var(--fg-soft); border-bottom: 2px solid var(--fg-soft); transform: translateY(-70%) rotate(45deg); transition: transform 0.15s; }
+.t-ex-sum[aria-expanded="true"]::after { content: ""; transform: translateY(-30%) rotate(225deg); }
+.t-ex-res { font-weight: 400; }
+.t-ex-res .t-ok { color: var(--st-ok); font-weight: 800; margin-right: 4px; }
+.t-ex.is-complete .t-ex-sum .t-ex-name { color: var(--fg-muted); }
+.t-ex.is-waiting:not(.is-folded) .t-ex-sum { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .t-ex-sum::after, .btn, .done-btn, .db-box, .tb-btn svg, input, select, textarea { transition: none; } }
+
+/* ---------------------------------------------------------------- the day bar and the top of Today */
+.dn-btn { border-width: 1px; border-radius: 50%; font-size: 24px; background: var(--surface); }
+.dn-date { letter-spacing: 0.02em; }
+.t-strip { border: 0; background: transparent; padding: 2px 2px 0; box-shadow: none; }
+.t-progress { color: var(--fg); }
+.t-opts { border-left-width: 1px; box-shadow: inset 4px 0 0 var(--accent), var(--card-shadow); }
+.t-opts.is-off { box-shadow: inset 4px 0 0 var(--ball), var(--card-shadow); }
+/* "Today" only shows when another day is open, and the line that repeats the header's "saved" only when it has
+   something else to say. */
+.dn-bar .t-back:disabled { display: none; }
+.dn-bar .t-back { border-color: var(--accent); color: var(--accent); border-radius: var(--r-pill); padding-inline: 14px; }
+.dn-bar .sync-status[data-state="local"], .dn-bar .sync-status[data-state="saved"] { display: none; }
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  /* On another day, "Today" and the week chips share one line. */
+  .t-weeks { flex: 1 1 14rem; }
+  /* Morning weight: label and field on one line beside "Keep screen on". */
+  .t-bw { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .t-bw .t-bw-f { display: flex; align-items: center; gap: 10px; }
+  .t-bw .t-bw-f > span { flex: 0 1 auto; min-width: 4rem; }
+  .t-bw .t-bw-f > input { flex: 1 0 4.5rem; width: auto; min-width: 4.5rem; max-width: 7rem; }
+  /* The options line: what it is, whether it is the recommended one and how many others on the first line,
+     today's choice on the second. */
+  .t-opts > summary { padding: 8px 12px 10px 14px; gap: 2px 8px; }
+  .t-opts .to-k { flex: 0 1 auto; order: 0; }
+  .t-opts .tag { order: 1; }
+  .t-opts .to-more { order: 2; }
+  .t-opts .to-cur { order: 3; flex-basis: 100%; }
+}
+
+/* ---------------------------------------------------------------- tab bar, chips, panels */
+.tb-btn svg { box-sizing: content-box; padding: 3px 16px; border-radius: var(--r-pill); transition: background-color 0.15s; }
+.tb-btn[aria-current="page"] svg { background: var(--accent-soft); color: var(--accent); }
+.tb-btn[aria-current="page"] span { box-shadow: none; }
+.tb-btn { gap: 1px; letter-spacing: 0.01em; }
+.tabbar { border-top-color: var(--line); }
+.wk-chip { border-radius: 10px; }
+.status-pill { border-radius: var(--r-pill); }
+/* The narrowest phones (320 px): the name in the header was cut by three pixels. */
+@media (max-width: 340px) { .brand-name { font-size: 1.1rem; } }
 </style>
 </head>
 <body>
@@ -8565,6 +8682,7 @@ function doTodaySwap(date, w, E, exId, doneIdx) {
     }
     dayTouch(date, keys);
   }
+  if (TODAY_OPEN[openKey("txw-" + E.dom)] === true) TODAY_OPEN[openKey("txw-" + domKey(logKey(date, (itemIndex(date)[uid] || {}).r || E.r)))] = true;
   renderToday();
   const card = $("#tx-" + domKey(logKey(date, (itemIndex(date)[uid] || {}).r || E.r)));
   if (card) { const f = card.querySelector("input, select, button"); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
@@ -8746,10 +8864,32 @@ function sessFolded(date, x) {
 /* Name and links, the target, the last time it was logged, rest and plates, the cue, the sets, the e1RM line,
    a note and the card's buttons. A finished card folds to one line ("Back squat \u2713 3 \u00d7 6 \u00b7 305\u2013315 lb") that
    opens again on a tap; a competition lift keeps its e1RM line under it. */
+/* Court & Spring: the exercises waiting their turn. While a set is still to do, only the exercise that holds the
+   next set is open; the ones still to come fold to one line with their target ("Back squat  1 \u00d7 4 @ RPE 8 \u00b7
+   340 lb"), so a ten-exercise session is one screen and a half instead of eleven. A tap opens or folds a waiting
+   card, and that choice holds for the day; the card opens by itself when its turn comes. */
+function cardWaits(date, E, skipped, complete) {
+  if (skipped || complete || !E.live || !canLog()) return false;
+  const f = TODAY_FOCUS;
+  if (!f || f.date !== date || f.key === E.key) return false;
+  if (RPE_ASK && RPE_ASK.date === date && RPE_ASK.key === E.key) return false;
+  return liftOrder(date).some((x) => x.key === E.key);
+}
+function cardFolded(date, E, complete, waits) {
+  if (complete) return TODAY_OPEN[openKey("txb-" + E.dom)] !== true;
+  return waits && TODAY_OPEN[openKey("txw-" + E.dom)] !== true;
+}
+/* "3 \u00d7 8\u201310 @ RPE 8", "1 \u00d7 4 @ RPE 8 \u00b7 340 lb, then 3 \u00d7 4 back-off \u00b7 310 lb", "1 of 3 done \u00b7 3 \u00d7 6" */
+function exWaitLine(rows, E) {
+  const done = rows.filter((x) => x.done).length;
+  const rx = (E.rx || []).join(", then ");
+  return (done ? done + " of " + rows.length + " done" + (rx ? " \u00b7 " : "") : "") + rx;
+}
 function cardSig(date, E, rows, skipped) {
   const f = TODAY_FOCUS && TODAY_FOCUS.date === date && TODAY_FOCUS.key === E.key ? TODAY_FOCUS.i : -1;
   const a = RPE_ASK && RPE_ASK.date === date && RPE_ASK.key === E.key ? RPE_ASK.i : -1;
-  return [skipped ? 1 : 0, exComplete(rows) ? 1 : 0, TODAY_OPEN[openKey("txb-" + E.dom)] === true ? 1 : 0, f, a].join(",");
+  const c = !skipped && exComplete(rows);
+  return [skipped ? 1 : 0, exComplete(rows) ? 1 : 0, TODAY_OPEN[openKey("txb-" + E.dom)] === true ? 1 : 0, f, a, cardWaits(date, E, skipped, c) ? 1 : 0, TODAY_OPEN[openKey("txw-" + E.dom)] === true ? 1 : 0].join(",");
 }
 function renderTodayExercise(date, w, E, note) {
   TODAY_ITEMS[E.dom] = E;
@@ -8759,13 +8899,17 @@ function renderTodayExercise(date, w, E, note) {
   const rows = rowsFor(date, E);
   const complete = !skipped && exComplete(rows);
   /* A finished card folds at once; the RPE question for its last set stays under the folded line. */
-  const folded = complete && TODAY_OPEN[openKey("txb-" + E.dom)] !== true;
-  const card = h("article", { class: "t-ex" + (skipped ? " is-skipped" : "") + (E.live ? "" : " is-frozen") + (complete ? " is-complete" : "") + (folded ? " is-folded" : ""), id: "tx-" + E.dom, "data-uid": E.dom, "data-key": E.key, "data-ex": E.exId, "data-family": fam ? fam.key : null, "data-cols": E.cols, "data-sig": cardSig(date, E, rows, skipped), "data-shape": cardShape(skipped, complete, folded, rows) });
+  const waits = cardWaits(date, E, skipped, complete);
+  const folded = cardFolded(date, E, complete, waits);
+  const card = h("article", { class: "t-ex" + (skipped ? " is-skipped" : "") + (E.live ? "" : " is-frozen") + (complete ? " is-complete" : "") + (waits ? " is-waiting" : "") + (folded ? " is-folded" : ""), id: "tx-" + E.dom, "data-uid": E.dom, "data-key": E.key, "data-ex": E.exId, "data-family": fam ? fam.key : null, "data-cols": E.cols, "data-sig": cardSig(date, E, rows, skipped), "data-shape": cardShape(skipped, complete, folded, rows) });
   const pw = Object.keys(E.ex.power || {}).length > 0;
   const wl = E.test || !E.live ? null : whyLinks(pw ? ["power"] : ["rpe"], "t:" + E.dom);
   const head = complete
     ? h("h4", { class: "t-ex-h" }, h("button", { type: "button", class: "t-ex-sum", id: "txs-" + E.dom, "aria-expanded": folded ? "false" : "true", "aria-controls": "txb-" + E.dom, onclick: () => toggleCard(date, E) },
       h("span", { class: "t-ex-name" }, E.name), h("span", { class: "t-ex-res" }, h("span", { class: "t-ok", "aria-hidden": "true" }, "\u2713"), h("span", { class: "sr-only" }, ", done: "), exSummary(rows, E))))
+    : waits
+    ? h("h4", { class: "t-ex-h" }, h("button", { type: "button", class: "t-ex-sum", id: "txs-" + E.dom, "aria-expanded": folded ? "false" : "true", "aria-controls": "txb-" + E.dom, onclick: () => toggleCard(date, E) },
+      h("span", { class: "t-ex-name" }, E.name), folded ? h("span", { class: "t-ex-res t-ex-todo" }, h("span", { class: "sr-only" }, ", to do: "), exWaitLine(rows, E)) : null))
     : h("h4", { class: "t-ex-name" }, E.name);
   const menu = canLog() && E.live && !skipped && !complete ? exMenu(date, E) : null;
   add(card, h("div", { class: "t-ex-top" }, head,
@@ -8813,13 +8957,13 @@ function renderTodayExercise(date, w, E, note) {
     /* Folded: the RPE question still open for a set of it, and what a competition lift's sets say about the e1RM. */
     const ai = RPE_ASK && RPE_ASK.date === date && RPE_ASK.key === E.key ? RPE_ASK.i : -1;
     if (ai >= 0 && rows[ai] && E.cols === "full") add(card, renderRpeAsk(date, E, rows[ai], ai, rowName(rows[ai], ai, rows.length)));
-    add(card, e1);
+    if (complete) add(card, e1);
   }
   return card;
 }
 /* Open or fold a finished card; the choice holds for the day. */
 function toggleCard(date, E) {
-  const k = openKey("txb-" + E.dom);
+  const k = openKey((exComplete(rowsFor(date, E)) ? "txb-" : "txw-") + E.dom);
   const body = $("#txb-" + E.dom);
   TODAY_OPEN[k] = !!(body && body.hidden);
   refreshCard(date, E);
@@ -9186,7 +9330,8 @@ function patchCard(date, E) {
   const rows = rowsFor(date, E);
   const skipped = E.live && isSkipped(date, E.key);
   const complete = !skipped && exComplete(rows);
-  const folded = complete && TODAY_OPEN[openKey("txb-" + E.dom)] !== true;
+  const waits = cardWaits(date, E, skipped, complete);
+  const folded = cardFolded(date, E, complete, waits);
   const old = el.querySelector(".t-ex-body > .sets");
   if (folded || !old || el.dataset.shape !== cardShape(skipped, complete, folded, rows)) return refreshCard(date, E);
   const act = document.activeElement; const actId = act && act.id && old.contains(act) ? act.id : null;
@@ -11812,7 +11957,7 @@ function renderDayOptions(date) {
     h("span", { class: "to-k" }, DAY_LONG[d] + "\u2019s options"),
     h("span", { class: "to-cur", id: "t-opts-cur" }, R.cur.label),
     h("span", { class: "tag " + (onRec ? "rec" : "alt"), id: "t-opts-tag" }, onRec ? "Recommended" : "Another option is recommended"),
-    h("span", { class: "to-more" }, (R.rows.length - 1) + " other option" + (R.rows.length === 2 ? "" : "s"))));
+    h("span", { class: "to-more" }, (R.rows.length - 1) + " more", h("span", { class: "sr-only" }, R.rows.length === 2 ? " option" : " options"))));
   add(box, h("p", { class: "to-why", id: "t-opts-why" }, h("b", null, "Recommended: " + R.best.opt.label + ". "), R.why));
   const list = h("div", { class: "to-list", id: "t-opts-list", role: "group", "aria-label": "Options for " + DAY_LONG[d] });
   R.rows.forEach((x) => {
@@ -11891,7 +12036,7 @@ window.__CB = {
 /* Every font face the page uses, loaded once the first screen is up: a face first needed by another tab would
    otherwise arrive while that tab opens and make the browser lay out all the text in its family again. */
 const FONT_FACES = ["400 1em 'Atkinson Hyperlegible Next'", "600 1em 'Atkinson Hyperlegible Next'", "700 1em 'Atkinson Hyperlegible Next'", "italic 400 1em 'Atkinson Hyperlegible Next'",
-  "700 1em 'Big Shoulders Display'", "800 1em 'Big Shoulders Display'", "400 1em 'IBM Plex Mono'", "500 1em 'IBM Plex Mono'", "600 1em 'IBM Plex Mono'"];
+  "700 1em 'Big Shoulders Display'", "800 1em 'Big Shoulders Display'"];
 function preloadFonts() {
   try { if (!document.fonts || typeof document.fonts.load !== "function") return; FONT_FACES.forEach((f) => { document.fonts.load(f).catch(() => {}); }); } catch (e) { /* ignore */ }
 }

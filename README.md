@@ -36,6 +36,7 @@ One option is marked as recommended. The app reads what was logged in the six da
 - Test days as ordinary Thursday sessions, with a Power tests log in Progress in place of the mock meets.
 - Options for each day with a recommended pick, a sprint row in the power targets and a goal for the easy jog.
 - Its own name, icon, colours, storage keys (`court-spring.`) and cache names (`cs-`), so both apps can be installed from the same web address without sharing data.
+- A calmer interface. In Today only the exercise that holds the next set is open; the ones still to come are one line each with their target, open on a tap, and open by themselves when their turn comes. The top of Today is shorter on a phone, cards and controls are lighter, and numbers are set in the reading font with even-width numerals instead of a monospace.
 
 The meal plan, recovery routines, warm-up player, logging and offline behaviour are the baseline's. The meal plan is carried over with its wording and dates adjusted; its recipes and nutrition numbers were not changed.
 
@@ -62,6 +63,7 @@ node tools/simulate-use.mjs   # a simulated user: 14 weeks of daily use, tapped 
 | `tools/content.mjs` | Explanations, new references, tennis pathway, roadmap, meal-plan wording |
 | `tools/patch.mjs` | The code changes to the baseline page, each an exact replacement with the number of matches it must have |
 | `tools/options.js`, `tools/options.css` | The day options: the chooser, the recommendation and their styles, added to the page whole |
+| `tools/polish.js`, `tools/polish.css` | The interface: which exercise cards fold in Today, and the stylesheet that comes last and sets the look |
 | `tools/theme.mjs` | Colours: the baseline's green theme turned to blue at the same lightness |
 | `tools/icon.mjs`, `tools/make-icons.mjs` | The icon and its PNG files (needs Playwright; run only when the icon changes) |
 | `tools/check-data.mjs` | Checks that sessions, prescriptions and citations refer to things that exist |

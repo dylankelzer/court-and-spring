@@ -51,6 +51,8 @@ async function open(date, opts) {
   return { ctx: ctx, page: page, errors: errors };
 }
 const tab = async (page, t) => { await page.evaluate((x) => window.__CB.setTab(x), t); await page.waitForTimeout(250); };
+/* An exercise waiting its turn is folded to one line; a tap on the line opens it. */
+const openCard = async (page, card) => { const sum = card.locator('.t-ex-sum[aria-expanded="false"]'); if (await sum.count()) { await sum.first().click(); await page.waitForTimeout(200); } };
 const exIds = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#panel-today [data-ex]")).map((e) => e.getAttribute("data-ex")));
 
 /* ------------------------------------------------------------------ 1. every screen, across the year */
@@ -155,6 +157,7 @@ console.log("Test day");
   /* The squat single: logging it offers the new max. */
   await tab(page, "today");
   const card = page.locator('#panel-today [data-ex="squat"]');
+  await openCard(page, card);
   const plan = await card.innerText();
   ok(/1 × 1 @ RPE 9/.test(plan.replace(/\s+/g, " ")), "the test day plans one squat single at RPE 9", plan.replace(/\s+/g, " ").slice(0, 160));
   const w = card.locator('input[id^="tw-"]').first(); const r = card.locator('input[id^="tr-"]').first();
@@ -441,6 +444,7 @@ for (const [label, device, date, fill, want, text, pre] of [
   ok(/^Court speed/.test(after.title) && after.pressed === "true" && /Another option/.test(after.tag) && after.open === true && /is now: Court speed day/.test(after.toast) && after.own === true, "choosing the court speed day replaces the session and says so", JSON.stringify(after));
   ok(ids.includes("sprint_split") && ids.includes("sprint_turn") && !ids.includes("speed_squat") && after.unit === 1, "the court speed day lists two sprint drills in metres and no squat", ids.join(" "));
   /* Log the first sprint. */
+  await openCard(page, page.locator('#panel-today [data-ex="sprint_split"]'));
   const done = page.locator('#panel-today [data-ex="sprint_split"] .done-btn').first();
   await done.click();
   await page.waitForTimeout(300);
@@ -580,6 +584,86 @@ for (const [label, device, date, fill, want, text, pre] of [
     "the guided warm-up starts, pauses, resumes after the app is reopened, and marks the warm-up done at the end", JSON.stringify({ opened, paused: paused.slice(0, 120), resumed, taps, end }));
   ok(a.errors.concat(b.errors).length === 0, "no errors in the guided warm-up", a.errors.concat(b.errors).join(" | "));
   await a.ctx.close();
+}
+
+/* ------------------------------------------------------------------ a calmer interface */
+console.log("Interface");
+{
+  /* Today on a phone: one exercise open at a time. */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: "block", hasTouch: true, isMobile: true });
+  await ctx.route((u) => !u.href.startsWith(URL0), (r) => r.abort());
+  const a = await open("2027-02-01", { context: ctx });
+  await tab(a.page, "today");
+  const cards = (page) => page.evaluate(() => {
+    const sess = document.querySelector("#t-body .t-sess.t-lift");
+    const shown = (el) => !!el && !el.closest("[hidden]") && el.getBoundingClientRect().height > 0;
+    return {
+      sessH: Math.round(sess.getBoundingClientRect().height), screen: window.innerHeight,
+      list: Array.from(sess.querySelectorAll("article.t-ex")).map((c) => ({
+        ex: c.dataset.ex, folded: c.classList.contains("is-folded"), waits: c.classList.contains("is-waiting"), done: c.classList.contains("is-complete"),
+        focus: !!c.querySelector(".set-row.is-focus") && shown(c.querySelector(".set-row.is-focus")), rows: Array.from(c.querySelectorAll(".set-row")).filter(shown).length,
+        line: ((c.querySelector(".t-ex-todo") || {}).innerText || "").replace(/\s+/g, " ").trim(), h: Math.round(c.getBoundingClientRect().height)
+      }))
+    };
+  });
+  const c0 = await cards(a.page);
+  const open0 = c0.list.filter((c) => !c.folded);
+  ok(c0.list.length >= 8 && open0.length === 1 && open0[0] === c0.list[0] && open0[0].focus && c0.list.slice(1).every((c) => c.folded && c.waits && c.rows === 0 && /\d/.test(c.line) && c.h <= 90),
+    "only the exercise that holds the next set is open; each of the others is one line with its target", JSON.stringify(c0.list.map((c) => [c.ex, c.folded ? "folded" : "open", c.h, c.line])));
+  ok(c0.sessH < 2.5 * c0.screen, "a ten-exercise gym session takes less than two and a half screens before logging starts (it took almost six)", c0.sessH + " px on a " + c0.screen + " px screen");
+  /* A tap opens a waiting exercise, and another folds it again. */
+  const second = a.page.locator("#t-body .t-sess.t-lift article.t-ex").nth(1);
+  await second.locator(".t-ex-sum").tap(); await a.page.waitForTimeout(250);
+  const c1 = await cards(a.page);
+  await second.locator(".t-ex-sum").tap(); await a.page.waitForTimeout(250);
+  const c2 = await cards(a.page);
+  ok(!c1.list[1].folded && c1.list[1].rows > 0 && c1.list[0].focus && !c1.list[0].folded && c2.list[1].folded && c2.list[1].rows === 0,
+    "a tap opens a waiting exercise without moving the next set, and a second tap folds it", JSON.stringify([c1.list[1], c2.list[1]]));
+  /* Finishing the open exercise folds it and opens the next one; the same after the app is opened again. */
+  const n = c0.list[0].rows;
+  for (let i = 0; i < n; i++) { await a.page.locator("#t-body .set-row.is-focus .done-btn").tap(); await a.page.waitForTimeout(350); }
+  const c3 = await cards(a.page);
+  await a.page.waitForTimeout(1200);
+  await a.page.close();
+  const b = await open("2027-02-01", { context: ctx, time: "17:20" });
+  await tab(b.page, "today");
+  const c4 = await cards(b.page);
+  const turn = (c) => c.list[0].done && c.list[0].folded && !c.list[1].folded && c.list[1].focus && c.list.slice(2).every((x) => x.folded && x.waits);
+  ok(n >= 2 && turn(c3) && turn(c4), "ticking an exercise's last set folds it and opens the next one, and the day opens the same way later", JSON.stringify([c3.list.slice(0, 3), c4.list.slice(0, 3)]));
+  /* The top of Today: "Today" only when another day is open; the second "saved" line only when it differs. */
+  const top = (page) => page.evaluate(() => { const vis = (s) => { const e = document.querySelector(s); return !!e && e.getBoundingClientRect().height > 0; }; const s = document.querySelector("#t-body .t-sess"); return { today: vis("#tn-today"), sync: vis("#t-sync"), first: Math.round(s.getBoundingClientRect().top + window.scrollY) }; });
+  await b.page.evaluate(() => window.scrollTo(0, 0));
+  const t0 = await top(b.page);
+  await b.page.locator("#tn-next").tap(); await b.page.waitForTimeout(400);
+  const t1 = await top(b.page);
+  await b.page.locator("#tn-today").tap(); await b.page.waitForTimeout(400);
+  const t2 = await top(b.page);
+  ok(!t0.today && !t0.sync && t1.today && !t2.today && t0.first < 520, "the top of Today is short: the first session starts within the first screen, and Today shows only on another day", JSON.stringify([t0, t1, t2]));
+  ok(a.errors.concat(b.errors).length === 0, "no errors while folding and opening exercises", a.errors.concat(b.errors).join(" | "));
+  await ctx.close();
+}
+{
+  /* No screen is wider than the phone, at three widths, with the day half logged; light and dark. */
+  for (const [wpx, scheme] of [[320, "light"], [390, "dark"], [430, "light"]]) {
+    const ctx = await browser.newContext({ viewport: { width: wpx, height: 800 }, deviceScaleFactor: 1, serviceWorkers: "block", hasTouch: true, isMobile: true, colorScheme: scheme });
+    await ctx.route((u) => !u.href.startsWith(URL0), (r) => r.abort());
+    const { page, errors } = await open("2027-02-01", { context: ctx });
+    const wide = [];
+    for (const t of ["today", "week", "meals", "tennis", "progress", "evidence", "more"]) {
+      await tab(page, t);
+      if (t === "today") { await openCard(page, page.locator("#t-body article.t-ex").nth(3)); await page.locator("#t-body .set-row.is-focus .done-btn").tap(); await page.waitForTimeout(300); }
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (over > 0) wide.push(t + " +" + over);
+    }
+    ok(wide.length === 0 && errors.length === 0, "no screen is wider than a " + wpx + " px phone (" + scheme + ")", wide.concat(errors.slice(0, 2)).join(" | "));
+    if (scheme === "dark") {
+      /* The session's colour cap and the options line's edge are drawn as shadows, in the dark theme too. */
+      await tab(page, "today");
+      const caps = await page.evaluate(() => ["#t-body .t-sess", "#t-opts"].map((q) => getComputedStyle(document.querySelector(q)).boxShadow));
+      ok(caps.every((v) => /inset/.test(v)), "the dark theme keeps the coloured edge of the session cards and the options line", caps.join(" | "));
+    }
+    await ctx.close();
+  }
 }
 
 await browser.close();
