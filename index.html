@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-SPrbS/hYMPf747R56V1vViPyk9DeXvBsI151VNpXl7g='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-0EmWtfwW+Z0dx3sAKwTcx1k6K5oAE1ARCffCfVkuOgg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Dylan's tennis and plyometric year, 40 weeks in three cycles: today's sessions with their jumps and loads, the week, meals and progress.">
 <meta name="application-name" content="Court &amp; Spring">
 <meta name="theme-color" content="#111c2a" media="(prefers-color-scheme: light)">
@@ -31,7 +31,7 @@
   --line: #cbd4e0;        /* court line */
   --accent: #2a5b9b;      /* court teal */
   --ball: #c6d82b;        /* optic yellow */
-  --font-display: "Big Shoulders Display", "Oswald", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
+  --font-display: "Big Shoulders Display", "Oswald", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
   --font-ui: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -1972,7 +1972,9 @@ function dashify(t) {
 }
 function debounce(fn, ms) { let t = null; const d = function () { const a = arguments; clearTimeout(t); t = setTimeout(() => fn.apply(null, a), ms); }; d.cancel = () => clearTimeout(t); return d; }
 function lsGet(k) { try { return window.localStorage ? window.localStorage.getItem(k) : null; } catch (e) { return null; } }
-function lsSet(k, v) { try { if (window.localStorage) window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function lsSet(k, v) { try { if (!window.localStorage) return false; window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+/* A browser set to refuse site data: nothing written here survives, and the page says so. */
+const LS_BLOCKED = (() => { try { const s = window.localStorage; if (!s) return true; s.getItem("probe"); return false; } catch (e) { return true; } })();
 function lsDel(k) { try { if (window.localStorage) window.localStorage.removeItem(k); } catch (e) { /* ignore */ } }
 const reduceMotion = (() => { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } })();
 /* A long jump goes straight there (a smooth scroll past sections drawn late would stop short of a target that
@@ -3099,7 +3101,7 @@ const TS_KEY_RE = new RegExp("^(\\*|e1rm:(squat|bench|deadlift)|bodyweight|templ
 function cleanTs(t) {
   const out = {};
   if (!isObj(t)) return out;
-  Object.keys(t).slice(0, 5000).forEach((k) => { if (TS_KEY_RE.test(k) && numIn(t[k], 0, 1e14)) out[k] = t[k]; });
+  Object.keys(t).slice(0, 5000).forEach((k) => { if (TS_KEY_RE.test(k) && numIn(t[k], 0, 1e14)) { out[k] = t[k]; stampSeen(t[k]); } });
   return out;
 }
 /* Every part of a plan by key ("e1rm:squat", "overrides:all:<uid>", "groceryChecks:A:<item>", ...). */
@@ -3915,6 +3917,9 @@ const DL = {
 /* Edit times only need an order: two edits in the same millisecond (or under a stopped clock) still come out
    newest last. */
 function nextStamp() { const t = Math.max(Date.now(), DL.lastStamp + 1); DL.lastStamp = t; return t; }
+/* An edit time read from storage, a backup or another tab: the next edit made here must come out newer, even
+   when this phone's clock now reads earlier. A time more than a year ahead is taken as damage and ignored. */
+function stampSeen(t) { if (isNum(t) && t > DL.lastStamp && t < Date.now() + 366 * 864e5) DL.lastStamp = t; }
 
 /* ---------------------------------------------------------------- validation */
 function cleanDayRow(row) {
@@ -4111,7 +4116,11 @@ function lsKeys(prefix) {
   return out;
 }
 function dlReadLocal(date) {
-  try { const o = JSON.parse(lsGet(LS_DAY + date) || "null"); return isObj(o) ? cleanDayDoc(o, date) : null; } catch (e) { return null; }
+  try {
+    const o = JSON.parse(lsGet(LS_DAY + date) || "null"); const d = isObj(o) ? cleanDayDoc(o, date) : null;
+    if (d) { stampSeen(d.updatedAt); if (isObj(d.ts)) Object.keys(d.ts).forEach((k) => stampSeen(d.ts[k])); }
+    return d;
+  } catch (e) { return null; }
 }
 function dlReadQueue() {
   try {
@@ -4409,6 +4418,7 @@ function syncInfo() {
   const where = isPhone() ? "phone" : "device";
   if (ui.readOnly || P.mode === "readonly") return { k: "readonly", t: "Read-only" };
   if (P.mode === "local" || DL.mode === "local") {
+    if (LS_BLOCKED) return { k: "error", t: "Not saved: this browser is blocking storage" };
     return P.localOk !== false && DL.localOk !== false ? { k: "local", t: "Saved on this " + where + " only" } : { k: "error", t: "Not saved: this " + where + "\u2019s storage is full" };
   }
   if (P.mode === "init" || DL.mode === "init") return { k: "connecting", t: "Connecting\u2026" };
@@ -11970,7 +11980,7 @@ renderMore = function () {
   const about = $("#more-about-h"); const sec = about ? about.parentNode : null;
   if (about) about.textContent = "About this app";
   if (sec) {
-    $$("p", sec).forEach((p) => { if (/other devices/.test(p.textContent)) { p.id = "more-where"; p.textContent = "Your plan and logs live in this phone\u2019s browser storage, nowhere else. Use Save backup to keep a copy or to move them to another phone."; } });
+    $$("p", sec).forEach((p) => { if (/other devices/.test(p.textContent)) { p.id = "more-where"; p.textContent = "Your plan and logs live in this phone\u2019s browser storage, nowhere else. Use Save backup to keep a copy or to move them to another phone." + (sbIOS() && !sbInstalled() ? " You are using the app in Safari, which can clear a website\u2019s saved data after seven days without a visit. Add the app to the Home Screen (Share, then Add to Home Screen) and log there. A backup saved here can be imported there." : ""); } });
     const ms = $(".more-sync", sec); if (ms && ms.firstChild && ms.firstChild.nodeType === 3) ms.firstChild.textContent = "Status: ";
   }
   const dh = $("#more-data-h");
@@ -12080,9 +12090,9 @@ function sbRegister() {
 }
 /* Safari on iPhone (not yet on the Home Screen): the Home Screen app keeps its own storage, so say so once. */
 function sbInstallHint() {
-  if (!sbIOS() || sbInstalled() || sbInfo().hintDone) return;
-  sbPut({ hintDone: true });
-  showBanner("To install: tap Share, then Add to Home Screen. The Home Screen app keeps its own copy of your plan and logs, apart from Safari\u2019s.", "info", "install");
+  if (!sbIOS() || sbInstalled() || sbInfo().hint2Done) return;
+  sbPut({ hint2Done: true });
+  showBanner("Add this app to the Home Screen before you log: tap Share, then Add to Home Screen. Safari can clear a website\u2019s saved data after seven days without a visit, and the Home Screen app keeps its own copy of your plan and logs.", "info", "install");
 }
 function sbStart() {
   const info = sbInfo();
@@ -12090,6 +12100,7 @@ function sbStart() {
   sbPersist();
   sbRegister();
   sbInstallHint();
+  if (LS_BLOCKED) showBanner("This browser is blocking storage for this site, so nothing you log here will be kept. Allow cookies and website data for this site, then reload.", "warn", "blocked");
   setTimeout(sbNudge, 6000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(sbNudge, 1500); });
 }

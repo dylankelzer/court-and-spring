@@ -96,7 +96,7 @@ const log = []; const t0 = Date.now(); let taps = 0; const timing = [];
     try { await loc.tap({ timeout: 4000 }); taps++; return true; } catch (e) {
       /* Say what was in the way (an open dialog, or whatever sits on top of the target), then close it and go on. */
       const why = await loc.evaluate((el) => {
-        const dlg = document.querySelector("dialog[open]");
+        const ov = document.querySelector("#overlay"); const dlg = document.querySelector("dialog[open]") || (ov && !ov.hidden ? document.querySelector("#dialog") : null);
         const b = el.getBoundingClientRect(); const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         const name = (x) => (x ? x.tagName.toLowerCase() + (x.id ? "#" + x.id : "") + (typeof x.className === "string" && x.className ? "." + x.className.trim().split(/\s+/).slice(0, 2).join(".") : "") : "nothing");
         return (dlg ? "a dialog is open (" + name(dlg) + ": " + dlg.innerText.replace(/\s+/g, " ").slice(0, 80) + "); " : "") + "on top of it: " + name(top) + "; visible " + (b.width > 0 && b.height > 0) + " at y=" + Math.round(b.top);
