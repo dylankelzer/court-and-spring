@@ -271,7 +271,39 @@ export const PATCHES = [
   [R`  showBanner("To install: tap Share, then Add to Home Screen. The Home Screen app keeps its own copy of your plan and logs, apart from Safari\u2019s.", "info", "install");`,
     R`  showBanner("Add this app to the Home Screen before you log: tap Share, then Add to Home Screen. Safari can clear a website\u2019s saved data after seven days without a visit, and the Home Screen app keeps its own copy of your plan and logs.", "info", "install");`, 1],
   [R`p.textContent = "Your plan and logs live in this phone\u2019s browser storage, nowhere else. Use Save backup to keep a copy or to move them to another phone.";`,
-    R`p.textContent = "Your plan and logs live in this phone\u2019s browser storage, nowhere else. Use Save backup to keep a copy or to move them to another phone." + (sbIOS() && !sbInstalled() ? " You are using the app in Safari, which can clear a website\u2019s saved data after seven days without a visit. Add the app to the Home Screen (Share, then Add to Home Screen) and log there. A backup saved here can be imported there." : "");`, 1]
+    R`p.textContent = "Your plan and logs live in this phone\u2019s browser storage, nowhere else. Use Save backup to keep a copy or to move them to another phone." + (sbIOS() && !sbInstalled() ? " You are using the app in Safari, which can clear a website\u2019s saved data after seven days without a visit. Add the app to the Home Screen (Share, then Add to Home Screen) and log there. A backup saved here can be imported there." : "");`, 1],
+
+  /* ---------------------------------------------------------------- a calmer interface */
+  /* Today: the exercises waiting their turn fold to one line each (tools/polish.js), like the finished ones
+     already do; the one that holds the next set stays open. */
+  ["function cardSig(date, E, rows, skipped) {\n", here("polish.js") + "\nfunction cardSig(date, E, rows, skipped) {\n", 1],
+  [`  return [skipped ? 1 : 0, exComplete(rows) ? 1 : 0, TODAY_OPEN[openKey("txb-" + E.dom)] === true ? 1 : 0, f, a].join(",");`,
+    `  const c = !skipped && exComplete(rows);\n` +
+    `  return [skipped ? 1 : 0, exComplete(rows) ? 1 : 0, TODAY_OPEN[openKey("txb-" + E.dom)] === true ? 1 : 0, f, a, cardWaits(date, E, skipped, c) ? 1 : 0, TODAY_OPEN[openKey("txw-" + E.dom)] === true ? 1 : 0].join(",");`, 1],
+  [`  const folded = complete && TODAY_OPEN[openKey("txb-" + E.dom)] !== true;`,
+    `  const waits = cardWaits(date, E, skipped, complete);\n  const folded = cardFolded(date, E, complete, waits);`, 2],
+  [`(complete ? " is-complete" : "") + (folded ? " is-folded" : "")`, `(complete ? " is-complete" : "") + (waits ? " is-waiting" : "") + (folded ? " is-folded" : "")`, 1],
+  [`    : h("h4", { class: "t-ex-name" }, E.name);\n  const menu = canLog()`,
+    `    : waits\n` +
+    `    ? h("h4", { class: "t-ex-h" }, h("button", { type: "button", class: "t-ex-sum", id: "txs-" + E.dom, "aria-expanded": folded ? "false" : "true", "aria-controls": "txb-" + E.dom, onclick: () => toggleCard(date, E) },\n` +
+    `      h("span", { class: "t-ex-name" }, E.name), folded ? h("span", { class: "t-ex-res t-ex-todo" }, h("span", { class: "sr-only" }, ", to do: "), exWaitLine(rows, E)) : null))\n` +
+    `    : h("h4", { class: "t-ex-name" }, E.name);\n  const menu = canLog()`, 1],
+  /* A waiting card folded shows its line only: the e1RM line belongs to a finished lift. */
+  [`    add(card, e1);\n  }\n  return card;`, `    if (complete) add(card, e1);\n  }\n  return card;`, 1],
+  [`  const k = openKey("txb-" + E.dom);\n  const body = $("#txb-" + E.dom);`,
+    `  const k = openKey((exComplete(rowsFor(date, E)) ? "txb-" : "txw-") + E.dom);\n  const body = $("#txb-" + E.dom);`, 1],
+  /* A swap made in a card the user opened leaves the new exercise's card open too. */
+  [`  renderToday();\n  const card = $("#tx-" + domKey(logKey(date, (itemIndex(date)[uid] || {}).r || E.r)));`,
+    `  if (TODAY_OPEN[openKey("txw-" + E.dom)] === true) TODAY_OPEN[openKey("txw-" + domKey(logKey(date, (itemIndex(date)[uid] || {}).r || E.r)))] = true;\n` +
+    `  renderToday();\n  const card = $("#tx-" + domKey(logKey(date, (itemIndex(date)[uid] || {}).r || E.r)));`, 1],
+  /* The look (tools/polish.css) goes last in the stylesheet, so it wins over the baseline's rules. */
+  [".sw-prev-top .btn, .sw-nowrow .btn { min-height: 44px; }\n}\n</style>", ".sw-prev-top .btn, .sw-nowrow .btn { min-height: 44px; }\n}\n" + here("polish.css") + "\n</style>", 1],
+  /* One reading font: numbers and prescriptions are set in it with even-width numerals instead of a monospace,
+     which also leaves one font family fewer to download. */
+  [`--font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;`, `--font-mono: var(--font-ui);`, 1],
+  [`&family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap`, `&family=Big+Shoulders+Display:wght@700;800&display=swap`, 1],
+  [`"700 1em 'Big Shoulders Display'", "800 1em 'Big Shoulders Display'", "400 1em 'IBM Plex Mono'", "500 1em 'IBM Plex Mono'", "600 1em 'IBM Plex Mono'"];`,
+    `"700 1em 'Big Shoulders Display'", "800 1em 'Big Shoulders Display'"];`, 1],
 ];
 
 /* Regular-expression replacements: [regex, replacement, count]. */

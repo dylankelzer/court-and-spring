@@ -244,7 +244,7 @@ function renderDayOptions(date) {
     h("span", { class: "to-k" }, DAY_LONG[d] + "\u2019s options"),
     h("span", { class: "to-cur", id: "t-opts-cur" }, R.cur.label),
     h("span", { class: "tag " + (onRec ? "rec" : "alt"), id: "t-opts-tag" }, onRec ? "Recommended" : "Another option is recommended"),
-    h("span", { class: "to-more" }, (R.rows.length - 1) + " other option" + (R.rows.length === 2 ? "" : "s"))));
+    h("span", { class: "to-more" }, (R.rows.length - 1) + " more", h("span", { class: "sr-only" }, R.rows.length === 2 ? " option" : " options"))));
   add(box, h("p", { class: "to-why", id: "t-opts-why" }, h("b", null, "Recommended: " + R.best.opt.label + ". "), R.why));
   const list = h("div", { class: "to-list", id: "t-opts-list", role: "group", "aria-label": "Options for " + DAY_LONG[d] });
   R.rows.forEach((x) => {
