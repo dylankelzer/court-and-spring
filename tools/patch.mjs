@@ -220,7 +220,11 @@ export const PATCHES = [
   ["  add(body, renderWeightRow(date, w));\n", "  add(body, renderWeightRow(date, w));\n  add(body, renderDayOptions(date));\n", 1],
   ["  add(sec, renderMealStrip(w, d));\n", "  add(sec, renderMealStrip(w, d));\n  add(sec, renderDayOptionPick(w, d));\n", 1],
   [R`add(tp, trow("t-z2", "Zone 2", mn.z2 + " min \u00b7 up to " + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : "ok"));`,
-    R`add(tp, trow("t-z2", "Easy jog (zone 2)", mn.z2 + " min \u00b7 goal " + z2[0] + "\u2013" + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : mn.z2 < z2[0] ? (mn.z2 ? "low" : "none") : "ok"));`, 1]
+    R`add(tp, trow("t-z2", "Easy jog (zone 2)", mn.z2 + " min \u00b7 goal " + z2[0] + "\u2013" + z2[1], mn.z2, z2[0], z2[1], mn.z2 > z2[1] ? "high" : mn.z2 < z2[0] ? (mn.z2 ? "low" : "none") : "ok"));`, 1],
+  /* Choosing a day's option gives the week its own layout, so this note now often names several weeks: the
+     baseline's wording only fits one. */
+  [`(forks.length > 1 ? " have" : " has") + " its own layout and stays as is."`,
+    `(forks.length > 1 ? " have their own layouts and stay as they are." : " has its own layout and stays as is.")`, 1]
 ];
 
 /* Regular-expression replacements: [regex, replacement, count]. */

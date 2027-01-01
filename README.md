@@ -25,7 +25,7 @@ A 40-week tennis and plyometric training planner, built from [Court & Barbell](h
 
 Outside the test and transition weeks, every day offers its planned session and two or three alternatives: a shorter version for a busy day, a stand-in for a match with no opponent or no court, and make-up sessions for work missed earlier in the week. Today shows them above the day's sessions, and the Week view has a menu under each day. Choosing one changes that day only.
 
-One option is marked as recommended. The app reads what was logged in the six days before, compares it with a weekly count for each kind of work, and scores each option by the work it would supply that is still due, weighted in this order: match play, the heavy squat, jump sessions, sprints, a rest day, upper-body machines and throws, machine work in general, the easy jog. A make-up session is recommended only when the work it restores is due, leg work is not recommended the day after leg work, and a near-tie goes to the option usually chosen on that weekday. With nothing logged in the last two weeks, the app takes the plan as done and recommends the planned session.
+One option is marked as recommended. The app reads what was logged in the six days before, compares it with what the plan scheduled for those days and for the day itself, and scores each option by the work it would supply that is still due, weighted in this order: match play, the heavy squat, jump sessions, sprints, a rest day, upper-body machines and throws, machine work in general, the easy jog. A make-up session is recommended only when the work it restores is due, leg work is not recommended the day after leg work, a stand-in for a match is never recommended while a match is due, and a near-tie goes to the option usually chosen on that weekday. After a weekly check-in with two or more low ratings, the shorter options get a small bonus and the make-up and added sessions are not recommended. A taper, test or transition week leaves nothing to make up, because the measure is the plan itself. Days before the first logged session count as done as planned, and so does everything when nothing was logged in the last two weeks.
 
 ## What changed from Court & Barbell
 
@@ -43,7 +43,7 @@ The meal plan, recovery routines, warm-up player, logging and offline behaviour 
 
 Open `index.html` from any static web server. With GitHub Pages turned on for this repository (Settings, Pages, deploy from the `main` branch, root folder), the app is at `https://dylankelzer.github.io/court-and-spring/`. On an iPhone, open that address in Safari, tap Share, then Add to Home Screen.
 
-Everything you log stays in the browser's storage on that device. Use Save backup in the app to keep a copy or to move to another phone.
+Everything you log stays in the browser's storage on that device. Use Save backup in the app to keep a copy or to move to another phone. Add the app to the Home Screen before you start logging, and log there: Safari can delete a website's stored data after seven days of Safari use without a visit to that site, a limit that WebKit does not apply to a web app on the Home Screen, which is not part of Safari and so keeps its own data ([WebKit, 2020](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)). Logs made in Safari before installing therefore do not appear in the Home Screen app; Save backup and Import backup carry them over.
 
 ## Rebuild it
 
@@ -53,6 +53,7 @@ The page is generated. Do not edit `index.html` by hand; change the tools and re
 git clone https://github.com/dylankelzer/court-and-barbell ../court-and-barbell
 node tools/build.mjs          # writes index.html, sw.js, manifest.webmanifest, icon.svg, library.json
 node tools/smoke-test.mjs     # opens the build in a headless browser and checks it
+node tools/simulate-use.mjs   # a simulated user: 14 weeks of daily use, tapped through the page
 ```
 
 | File | What it holds |
@@ -65,6 +66,7 @@ node tools/smoke-test.mjs     # opens the build in a headless browser and checks
 | `tools/icon.mjs`, `tools/make-icons.mjs` | The icon and its PNG files (needs Playwright; run only when the icon changes) |
 | `tools/check-data.mjs` | Checks that sessions, prescriptions and citations refer to things that exist |
 | `tools/smoke-test.mjs` | Browser checks (needs Playwright) |
+| `tools/simulate-use.mjs` | A simulated user on a phone-sized screen: opens the app three times a day, chooses options, logs sets, matches and check-ins, and reports errors, lost entries and odd recommendations (`--persona steady`, `busy`, `keen` or `plan`; `--weeks 40` for the whole plan) |
 
 The build was made against Court & Barbell at commit `8383460`. If the baseline changes a line that a patch depends on, the build stops and names the patch.
 

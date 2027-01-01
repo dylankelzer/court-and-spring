@@ -356,12 +356,46 @@ for (const [label, device, date, fill, want, text, pre] of [
   ["a week fully logged (Friday)", "2027-02-05", "2027-02-05", ["2027-01-25", "2027-02-04", []], "fri_std", /a rest day/],
   ["a week fully logged (Thursday)", "2027-02-04", "2027-02-04", ["2027-01-25", "2027-02-03", []], "thu_std", /a jump session, sprints and machine strength work/],
   ["no sprints for ten days", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", ["2027-02-04"]], "mon_speed", /sprints/],
-  ["two low check-in ratings", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", [], { "2027-02-07": { checkin: { sleep: 2, soreness: 2, stress: 4, energy: 3, t: 1 } } }], "mon_express", /check-in/]
+  ["two low check-in ratings", "2027-02-08", "2027-02-08", ["2027-01-25", "2027-02-07", [], { "2027-02-07": { checkin: { sleep: 2, soreness: 2, stress: 4, energy: 3, t: 1 } } }], "mon_express", /check-in/],
+  /* Found by the simulated users (tools/simulate-use.mjs): four cases the first version got wrong. */
+  ["a taper and a transition week, all logged", "2027-03-29", "2027-03-29", ["2027-03-08", "2027-03-28", []], "mon_std", /plan as written/],
+  ["a first logged weekend in week 1", "2027-01-04", "2027-01-04", ["2027-01-02", "2027-01-03", []], "mon_std", /plan as written/],
+  ["a missed Monday and Tuesday (match day)", "2027-02-03", "2027-02-03", ["2027-01-25", "2027-02-02", ["2027-02-01", "2027-02-02"]], "wed_std", /match play/],
+  ["a missed Thursday and a low check-in", "2027-02-05", "2027-02-05", ["2027-01-25", "2027-02-04", ["2027-02-04"], { "2027-01-31": { tennis: { done: true }, checkin: { sleep: 2, soreness: 1, stress: 3, energy: 3, t: 1 } } }], "fri_std", /plan as written/]
 ]) {
   const { ctx, page, errors } = await open(device);
   await page.evaluate(([f, a]) => (0, eval)("(" + f + ")").apply(null, a), [FILL, fill]);
   const r = await rec(page, date);
   ok(!!r && r.best === want && text.test(r.why) && r.logging === true && errors.length === 0, "after " + label + " the recommended option is " + want, JSON.stringify(r) + errors.join(" | "));
+  await ctx.close();
+}
+{
+  /* The cautions those cases rest on, and the year as a whole for someone who does everything as planned. */
+  const { ctx, page, errors } = await open("2027-02-05");
+  await page.evaluate(([f, a]) => (0, eval)("(" + f + ")").apply(null, a), [FILL, ["2027-01-25", "2027-02-04", ["2027-02-04"], { "2027-01-31": { tennis: { done: true }, checkin: { sleep: 2, soreness: 1, stress: 3, energy: 3, t: 1 } } }]]);
+  const low = await rec(page, "2027-02-05");
+  const mk = low && low.rows.find((x) => x.id === "fri_gym_c");
+  ok(!!mk && /lighter week/.test(mk.blocked), "after a low check-in a make-up session is not recommended, and says why", JSON.stringify(mk));
+  await page.evaluate(([f, a]) => { const C = window.__CB; Object.keys(C.DL.docs).forEach((k) => { delete C.DL.docs[k]; C.DL.ver[k] = (C.DL.ver[k] || 0) + 1; }); (0, eval)("(" + f + ")").apply(null, a); }, [FILL, ["2027-01-25", "2027-02-02", ["2027-02-01", "2027-02-02"]]]);
+  const wed = await rec(page, "2027-02-03");
+  const standIns = wed ? wed.rows.filter((x) => x.id !== "wed_std") : [];
+  ok(standIns.length === 2 && standIns.every((x) => /match cannot be played/.test(x.blocked)), "a stand-in for a match is never recommended while the match is due", JSON.stringify(standIns));
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await open("2027-10-04");
+  const year = await page.evaluate(([f]) => {
+    const C = window.__CB; const S = C.SPEC;
+    (0, eval)("(" + f + ")")(S.weeks[0].start, "2027-10-03", []);
+    const out = []; let days = 0;
+    for (let t = Date.parse(S.weeks[0].start + "T12:00:00Z"); t <= Date.parse("2027-10-03T12:00:00Z"); t += 86400000) {
+      const dt = new Date(t).toISOString().slice(0, 10); const R = C.recommendDay(dt); if (!R) continue;
+      days++; if (R.best.opt.id !== R.cur.id) out.push(dt + " " + R.best.opt.id);
+    }
+    return { days: days, off: out };
+  }, [FILL]);
+  ok(year.days >= 230 && year.off.length === 0, "with every session of the year logged as planned, every day recommends its planned session", year.days + " days; " + year.off.slice(0, 8).join(", "));
+  ok(errors.length === 0, "no errors in the whole-year check", errors.join(" | "));
   await ctx.close();
 }
 {
